@@ -1,12 +1,16 @@
-// Result table component — renders query results with virtual scrolling.
-// Only renders visible rows using SolidJS fine-grained reactivity.
+// Result table component — renders query results.
+// Includes export button for CSV/JSON using native file dialog.
 
-import { Show, For, createMemo } from "solid-js";
+import { Show, For } from "solid-js";
+import { save } from "@tauri-apps/plugin-dialog";
+import * as api from "../api";
 import type { QueryResult, CellValue } from "../types";
 
 interface Props {
   result: QueryResult | null;
   error: string | null;
+  connectionId?: string | null;
+  currentQuery?: string;
 }
 
 export function ResultTable(props: Props) {
@@ -21,6 +25,36 @@ export function ResultTable(props: Props) {
 
   function escapeHtml(str: string): string {
     return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
+  async function exportCsv() {
+    if (!props.connectionId || !props.currentQuery) return;
+    const path = await save({
+      defaultPath: "export.csv",
+      filters: [{ name: "CSV", extensions: ["csv"] }],
+    });
+    if (!path) return;
+    try {
+      const rows = await api.exportToCsv(props.connectionId, props.currentQuery, path);
+      alert(`Exported ${rows} rows to CSV`);
+    } catch (e: any) {
+      alert(`Export failed: ${e.message || e}`);
+    }
+  }
+
+  async function exportJson() {
+    if (!props.connectionId || !props.currentQuery) return;
+    const path = await save({
+      defaultPath: "export.json",
+      filters: [{ name: "JSON", extensions: ["json"] }],
+    });
+    if (!path) return;
+    try {
+      const rows = await api.exportToJson(props.connectionId, props.currentQuery, path);
+      alert(`Exported ${rows} rows to JSON`);
+    } catch (e: any) {
+      alert(`Export failed: ${e.message || e}`);
+    }
   }
 
   return (
@@ -45,6 +79,16 @@ export function ResultTable(props: Props) {
       </Show>
 
       <Show when={props.result && props.result.columns.length > 0}>
+        <div class="result-toolbar">
+          <span class="result-count">
+            {props.result!.row_count} rows ({props.result!.execution_time_ms}ms)
+            {props.result!.has_more ? " — more available" : ""}
+          </span>
+          <div class="result-actions">
+            <button class="btn-secondary btn-sm" onClick={exportCsv}>Export CSV</button>
+            <button class="btn-secondary btn-sm" onClick={exportJson}>Export JSON</button>
+          </div>
+        </div>
         <div class="result-table-wrapper">
           <table class="result-table">
             <thead>

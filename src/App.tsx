@@ -19,12 +19,14 @@ export default function App() {
   const [queryError, setQueryError] = createSignal<string | null>(null);
   const [activeTab, setActiveTab] = createSignal<"tree" | "history" | "saved">("tree");
   const [pendingQuery, setPendingQuery] = createSignal<string | null>(null);
+  const [currentQuery, setCurrentQuery] = createSignal("");
   const [showDialog, setShowDialog] = createSignal(false);
   const [connections, { refetch: refetchConnections }] = createResource(() => api.listConnections(), { initialValue: [] });
 
-  function handleResult(result: QueryResult) {
+  function handleResult(result: QueryResult, query: string) {
     setQueryResult(result);
     setQueryError(null);
+    setCurrentQuery(query);
   }
 
   function handleError(error: string) {
@@ -89,7 +91,7 @@ export default function App() {
             pendingQuery={pendingQuery()}
             onQueryConsumed={() => setPendingQuery(null)}
           />
-          <ResultTable result={queryResult()} error={queryError()} />
+          <ResultTable result={queryResult()} error={queryError()} connectionId={activeConnectionId()} currentQuery={currentQuery()} />
           <StatusBar connectionId={activeConnectionId()} connections={connections() || []} />
         </main>
       </Show>

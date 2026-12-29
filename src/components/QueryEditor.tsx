@@ -7,7 +7,7 @@ import type { QueryResult } from "../types";
 
 interface Props {
   connectionId: string | null;
-  onResult: (result: QueryResult) => void;
+  onResult: (result: QueryResult, query: string) => void;
   onError: (error: string) => void;
   pendingQuery?: string | null;
   onQueryConsumed?: () => void;
@@ -48,7 +48,7 @@ export function QueryEditor(props: Props) {
 
     try {
       const result = await api.executeQuery(props.connectionId, q);
-      props.onResult(result);
+      props.onResult(result, q);
       setStatusText(`${result.row_count} rows in ${result.execution_time_ms}ms${result.has_more ? " (more available)" : ""}`);
       setStatusClass("connected");
     } catch (e: any) {
