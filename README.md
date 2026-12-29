@@ -9,15 +9,17 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/Ydv-Suman/QueryLens/releases/latest">
+    <img src="https://img.shields.io/github/v/release/Ydv-Suman/QueryLens?style=for-the-badge&label=Download&color=ff6b2b" alt="Download" />
+  </a>
+</p>
+
+<p align="center">
   <a href="#features">Features</a> &bull;
   <a href="#supported-databases">Databases</a> &bull;
   <a href="#download">Download</a> &bull;
   <a href="#development">Development</a> &bull;
   <a href="#architecture">Architecture</a>
-</p>
-
-<p align="center">
-  <a href="https://github.com/Ydv-Suman/QueryLens/releases/latest"><strong>⬇ Download Latest Release</strong></a>
 </p>
 
 ---
