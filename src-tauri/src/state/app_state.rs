@@ -252,7 +252,7 @@ impl AppState {
 
         // Keep history bounded
         sqlx::query(
-            "DELETE FROM query_history WHERE id NOT IN (SELECT id FROM query_history ORDER BY executed_at DESC LIMIT 10000)"
+            "DELETE FROM query_history WHERE id NOT IN (SELECT id FROM query_history ORDER BY executed_at DESC LIMIT 100)"
         )
         .execute(&self.pool)
         .await

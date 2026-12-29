@@ -204,10 +204,27 @@ impl DatabaseAdapter for MysqlAdapter {
             .ok_or(QueryLensError::ConnectionFailed("Not connected".into()))?;
 
         let start = std::time::Instant::now();
+        let trimmed = query.trim().trim_end_matches(';');
+        let first_word = trimmed.split_whitespace().next().unwrap_or("").to_uppercase();
+        let is_select = first_word == "SELECT" || first_word == "WITH" || first_word == "TABLE"
+            || first_word == "VALUES" || first_word == "SHOW" || first_word == "EXPLAIN"
+            || first_word == "DESCRIBE" || first_word == "DESC";
+
+        if !is_select {
+            let result = sqlx::query(trimmed).execute(pool).await?;
+            return Ok(QueryResult {
+                columns: Vec::new(),
+                rows: Vec::new(),
+                row_count: 0,
+                has_more: false,
+                execution_time_ms: start.elapsed().as_millis() as u64,
+                affected_rows: Some(result.rows_affected()),
+            });
+        }
 
         let wrapped = format!(
             "SELECT * FROM ({}) AS _ql LIMIT {} OFFSET {}",
-            query.trim().trim_end_matches(';'),
+            trimmed,
             options.batch_size,
             options.offset
         );

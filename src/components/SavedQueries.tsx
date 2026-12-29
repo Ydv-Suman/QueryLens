@@ -3,6 +3,10 @@
 import { createSignal, createResource, For, Show } from "solid-js";
 import * as api from "../api";
 
+// Global refresh trigger — bump after save/delete to refetch list
+const [savedQueriesVersion, setSavedQueriesVersion] = createSignal(0);
+export function refreshSavedQueries() { setSavedQueriesVersion((v) => v + 1); }
+
 interface Props {
   visible: boolean;
   connectionId: string | null;
@@ -11,7 +15,7 @@ interface Props {
 
 export function SavedQueries(props: Props) {
   const [queries, { refetch }] = createResource(
-    () => ({ visible: props.visible, connId: props.connectionId }),
+    () => ({ visible: props.visible, connId: props.connectionId, v: savedQueriesVersion() }),
     async ({ visible, connId }) => {
       if (!visible) return [];
       return api.getSavedQueries(connId || undefined);
@@ -20,7 +24,7 @@ export function SavedQueries(props: Props) {
 
   async function deleteQuery(id: string) {
     await api.deleteSavedQuery(id);
-    refetch();
+    refreshSavedQueries();
   }
 
   return (
@@ -49,11 +53,21 @@ export function SavedQueries(props: Props) {
 export function SaveQueryDialog(props: { query: string; connectionId: string | null; onClose: () => void; onSaved: () => void }) {
   const [name, setName] = createSignal("");
 
+  const [saving, setSaving] = createSignal(false);
+
   async function save() {
     if (!name()) return;
-    await api.saveQuery(name(), props.query, props.connectionId || undefined);
-    props.onSaved();
-    props.onClose();
+    setSaving(true);
+    try {
+      await api.saveQuery(name(), props.query, undefined);
+      refreshSavedQueries();
+      props.onSaved();
+      props.onClose();
+    } catch (e: any) {
+      alert(`Save failed: ${e.message || e}`);
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
@@ -67,7 +81,9 @@ export function SaveQueryDialog(props: { query: string; connectionId: string | n
         <div class="saved-query-preview">{props.query.substring(0, 200)}</div>
         <div class="modal-actions">
           <button class="btn-secondary" onClick={props.onClose}>Cancel</button>
-          <button class="btn-primary" onClick={save}>Save</button>
+          <button class="btn-primary" onClick={save} disabled={saving() || !name()}>
+            {saving() ? "Saving..." : "Save"}
+          </button>
         </div>
       </div>
     </div>

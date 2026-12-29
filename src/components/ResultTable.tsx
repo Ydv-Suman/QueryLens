@@ -13,6 +13,55 @@ interface Props {
   currentQuery?: string;
 }
 
+function formatDmlMessage(query: string, affected: number, ms: number): string {
+  const trimmed = query.trim();
+  const firstWord = trimmed.split(/\s+/)[0]?.toUpperCase() || "";
+  const tableName = extractTableName(trimmed, firstWord);
+  const rowLabel = affected === 1 ? "row" : "rows";
+
+  switch (firstWord) {
+    case "INSERT":
+      return `Query executed. Inserted ${affected} ${rowLabel} into ${tableName}. (${ms}ms)`;
+    case "UPDATE":
+      return `Query executed. Updated ${affected} ${rowLabel} in ${tableName}. (${ms}ms)`;
+    case "DELETE":
+      return `Query executed. Deleted ${affected} ${rowLabel} from ${tableName}. (${ms}ms)`;
+    case "CREATE":
+      return `Query executed. Created ${extractObjectDesc(trimmed)}. (${ms}ms)`;
+    case "DROP":
+      return `Query executed. Dropped ${extractObjectDesc(trimmed)}. (${ms}ms)`;
+    case "ALTER":
+      return `Query executed. Altered ${extractObjectDesc(trimmed)}. (${ms}ms)`;
+    case "TRUNCATE":
+      return `Query executed. Truncated ${tableName}. (${ms}ms)`;
+    default:
+      return `Query executed. ${affected} ${rowLabel} affected. (${ms}ms)`;
+  }
+}
+
+function extractTableName(query: string, action: string): string {
+  const upper = query.toUpperCase();
+  let match: RegExpMatchArray | null;
+  if (action === "INSERT") {
+    match = query.match(/INTO\s+["`]?(\w+)["`]?/i);
+  } else if (action === "UPDATE") {
+    match = query.match(/UPDATE\s+["`]?(\w+)["`]?/i);
+  } else if (action === "DELETE") {
+    match = query.match(/FROM\s+["`]?(\w+)["`]?/i);
+  } else if (action === "TRUNCATE") {
+    match = query.match(/TRUNCATE\s+(?:TABLE\s+)?["`]?(\w+)["`]?/i);
+  } else {
+    match = null;
+  }
+  return match?.[1] || "table";
+}
+
+function extractObjectDesc(query: string): string {
+  const match = query.match(/(?:CREATE|DROP|ALTER)\s+(TABLE|INDEX|VIEW|SCHEMA|DATABASE|SEQUENCE|TYPE|FUNCTION|TRIGGER)\s+(?:IF\s+(?:NOT\s+)?EXISTS\s+)?["`]?(\w+)["`]?/i);
+  if (match) return `${match[1].toLowerCase()} "${match[2]}"`;
+  return "object";
+}
+
 export function ResultTable(props: Props) {
   const [loading, setLoading] = createSignal(false);
   const [allRows, setAllRows] = createSignal<CellValue[][]>([]);
@@ -45,6 +94,32 @@ export function ResultTable(props: Props) {
       setLoading(false);
     }
   }
+  function startColResize(e: MouseEvent) {
+    e.preventDefault();
+    e.stopPropagation();
+    const handle = e.currentTarget as HTMLElement;
+    const th = handle.closest("th") as HTMLElement;
+    if (!th) return;
+    const startX = e.clientX;
+    const startWidth = th.offsetWidth;
+    handle.classList.add("active");
+
+    function onMove(ev: MouseEvent) {
+      const newWidth = Math.max(40, startWidth + (ev.clientX - startX));
+      th.style.width = `${newWidth}px`;
+      th.style.minWidth = `${newWidth}px`;
+    }
+
+    function onUp() {
+      handle.classList.remove("active");
+      document.removeEventListener("mousemove", onMove);
+      document.removeEventListener("mouseup", onUp);
+    }
+
+    document.addEventListener("mousemove", onMove);
+    document.addEventListener("mouseup", onUp);
+  }
+
   function renderCell(cell: CellValue): string {
     if (cell.type === "Null") return '<span class="null-value">NULL</span>';
     if (cell.type === "Bool") return String(cell.value);
@@ -105,7 +180,13 @@ export function ResultTable(props: Props) {
 
       <Show when={props.result && props.result.columns.length === 0 && props.result.affected_rows != null}>
         <div class="result-info">
-          <p>Query executed. {props.result!.affected_rows} rows affected. ({props.result!.execution_time_ms}ms)</p>
+          <p>{formatDmlMessage(props.currentQuery || "", props.result!.affected_rows!, props.result!.execution_time_ms)}</p>
+        </div>
+      </Show>
+
+      <Show when={props.result && props.result.columns.length === 0 && props.result.affected_rows == null}>
+        <div class="result-info">
+          <p>Query returned 0 rows. ({props.result!.execution_time_ms}ms)</p>
         </div>
       </Show>
 
@@ -124,17 +205,22 @@ export function ResultTable(props: Props) {
           <table class="result-table">
             <thead>
               <tr>
-                <th class="row-num">#</th>
                 <For each={props.result!.columns}>
-                  {(col) => <th title={col.data_type}>{col.name}</th>}
+                  {(col) => (
+                    <th title={col.data_type}>
+                      <div class="th-content">
+                        <span>{col.name}</span>
+                        <div class="col-resize" onMouseDown={(e) => startColResize(e)} />
+                      </div>
+                    </th>
+                  )}
                 </For>
               </tr>
             </thead>
             <tbody>
               <For each={getRows()}>
-                {(row, i) => (
+                {(row) => (
                   <tr>
-                    <td class="row-num">{i() + 1}</td>
                     <For each={row}>
                       {(cell) => <td innerHTML={renderCell(cell)} />}
                     </For>

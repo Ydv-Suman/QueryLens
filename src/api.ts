@@ -26,7 +26,18 @@ export async function connectDatabase(params: {
   read_only: boolean;
   profile_id?: string;
 }): Promise<string> {
-  return invoke("connect_database", params);
+  return invoke("connect_database", {
+    name: params.name,
+    dbType: params.db_type,
+    host: params.host,
+    port: params.port,
+    username: params.username,
+    password: params.password,
+    database: params.database,
+    useTls: params.use_tls,
+    readOnly: params.read_only,
+    profileId: params.profile_id,
+  });
 }
 
 export async function disconnectDatabase(connectionId: string): Promise<void> {
@@ -86,7 +97,18 @@ export async function saveConnectionProfile(params: {
   read_only: boolean;
   id?: string;
 }): Promise<string> {
-  return invoke("save_connection_profile", params);
+  return invoke("save_connection_profile", {
+    name: params.name,
+    dbType: params.db_type,
+    host: params.host,
+    port: params.port,
+    username: params.username,
+    password: params.password,
+    database: params.database,
+    useTls: params.use_tls,
+    readOnly: params.read_only,
+    id: params.id,
+  });
 }
 
 export async function getConnectionProfiles(): Promise<ConnectionProfile[]> {

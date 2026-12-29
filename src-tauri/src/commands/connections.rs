@@ -32,9 +32,15 @@ pub async fn connect_database(
     profile_id: Option<String>,
 ) -> Result<String, AppError> {
     let resolved_password = match (&password, &profile_id) {
-        (None, Some(pid)) => {
+        (None, Some(pid)) | (Some(_), Some(pid)) if password.as_deref().unwrap_or("").is_empty() => {
             let uid = parse_uuid(pid)?;
-            keychain::get_password(&uid).map_err(AppError::from)?
+            match keychain::get_password(&uid) {
+                Ok(pw) => pw,
+                Err(e) => {
+                    log::warn!("Keychain lookup failed for profile {}: {}", pid, e);
+                    None
+                }
+            }
         }
         (Some(pw), _) => Some(pw.clone()),
         _ => None,

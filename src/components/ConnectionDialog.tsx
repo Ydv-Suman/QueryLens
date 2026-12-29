@@ -1,27 +1,31 @@
-// New connection dialog — two-column form layout for creating and testing database connections.
+// Connection dialog — two-column form for creating, editing, and deleting database connections.
 
 import { createSignal } from "solid-js";
 import * as api from "../api";
-import type { DatabaseType } from "../types";
+import type { ConnectionProfile, DatabaseType } from "../types";
 import { DB_TYPE_INFO } from "../types";
 
 interface Props {
   onClose: () => void;
   onConnect: (connectionId: string) => void;
+  onDeleted?: () => void;
+  editProfile?: ConnectionProfile | null;
 }
 
 export function ConnectionDialog(props: Props) {
-  const [name, setName] = createSignal("");
-  const [dbType, setDbType] = createSignal<DatabaseType>("postgresql");
-  const [host, setHost] = createSignal("localhost");
-  const [port, setPort] = createSignal(5432);
-  const [username, setUsername] = createSignal("postgres");
+  const editing = props.editProfile;
+  const [name, setName] = createSignal(editing?.name || "");
+  const [dbType, setDbType] = createSignal<DatabaseType>(editing?.db_type || "postgresql");
+  const [host, setHost] = createSignal(editing?.host || "localhost");
+  const [port, setPort] = createSignal(editing?.port || DB_TYPE_INFO[editing?.db_type || "postgresql"]?.defaultPort || 5432);
+  const [username, setUsername] = createSignal(editing?.username || "postgres");
   const [password, setPassword] = createSignal("");
-  const [database, setDatabase] = createSignal("");
-  const [useTls, setUseTls] = createSignal(false);
-  const [readOnly, setReadOnly] = createSignal(false);
+  const [database, setDatabase] = createSignal(editing?.database || "");
+  const [useTls, setUseTls] = createSignal(editing?.use_tls || false);
+  const [readOnly, setReadOnly] = createSignal(editing?.read_only || false);
   const [testing, setTesting] = createSignal(false);
   const [saving, setSaving] = createSignal(false);
+  const [deleting, setDeleting] = createSignal(false);
 
   function onDbTypeChange(type: DatabaseType) {
     setDbType(type);
@@ -70,6 +74,7 @@ export function ConnectionDialog(props: Props) {
         database: database() || undefined,
         use_tls: useTls(),
         read_only: readOnly(),
+        id: editing?.id,
       });
 
       const connId = await api.connectDatabase({
@@ -93,10 +98,25 @@ export function ConnectionDialog(props: Props) {
     }
   }
 
+  async function deleteProfile() {
+    if (!editing?.id) return;
+    if (!confirm(`Delete connection "${editing.name}"? This cannot be undone.`)) return;
+    setDeleting(true);
+    try {
+      await api.deleteConnectionProfile(editing.id);
+      props.onDeleted?.();
+      props.onClose();
+    } catch (e: any) {
+      alert(`Delete failed: ${e.message || e}`);
+    } finally {
+      setDeleting(false);
+    }
+  }
+
   return (
     <div class="modal-overlay" onClick={(e) => { if (e.target === e.currentTarget) props.onClose(); }}>
       <div class="modal modal-wide">
-        <h3>New Connection</h3>
+        <h3>{editing ? "Edit Connection" : "New Connection"}</h3>
         <div class="form-row">
           <label>
             Connection Name
@@ -128,7 +148,7 @@ export function ConnectionDialog(props: Props) {
           </label>
           <label>
             Password
-            <input type="password" value={password()} onInput={(e) => setPassword(e.currentTarget.value)} />
+            <input type="password" value={password()} onInput={(e) => setPassword(e.currentTarget.value)} placeholder={editing ? "(unchanged if empty)" : ""} />
           </label>
         </div>
         <div class="form-row">
@@ -150,12 +170,18 @@ export function ConnectionDialog(props: Props) {
           </div>
         </div>
         <div class="modal-actions">
+          {editing && (
+            <button class="btn-danger" onClick={deleteProfile} disabled={deleting()}>
+              {deleting() ? "Deleting..." : "Delete"}
+            </button>
+          )}
+          <span class="modal-actions-spacer" />
           <button class="btn-secondary" onClick={props.onClose}>Cancel</button>
           <button class="btn-secondary" onClick={testConn} disabled={testing()}>
             {testing() ? "Testing..." : "Test Connection"}
           </button>
           <button class="btn-primary" onClick={saveAndConnect} disabled={saving()}>
-            {saving() ? "Connecting..." : "Save & Connect"}
+            {saving() ? "Saving..." : editing ? "Save & Connect" : "Save & Connect"}
           </button>
         </div>
       </div>
