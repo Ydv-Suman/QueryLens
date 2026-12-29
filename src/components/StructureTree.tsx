@@ -117,9 +117,6 @@ function TreeNode(props: {
             <span class="tree-col-type"> {(props.node as any).data_type}</span>
           )}
         </span>
-        <Show when={expandable()}>
-          <span class="tree-arrow">{expanded() ? "\u25BE" : "\u25B8"}</span>
-        </Show>
       </div>
       <Show when={expanded()}>
         <For each={children()}>
