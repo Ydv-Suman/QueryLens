@@ -1,12 +1,15 @@
-// Root application component — three-panel layout: sidebar, editor, results.
+// Root application component — home page or workspace based on connection state.
 
-import { createSignal } from "solid-js";
+import { createSignal, createResource, Show } from "solid-js";
+import { HomePage } from "./components/HomePage";
+import { ConnectionDialog } from "./components/ConnectionDialog";
 import { Sidebar } from "./components/Sidebar";
 import { QueryEditor } from "./components/QueryEditor";
 import { ResultTable } from "./components/ResultTable";
 import { StructureTree } from "./components/StructureTree";
 import { HistoryPanel } from "./components/HistoryPanel";
 import { SavedQueries } from "./components/SavedQueries";
+import * as api from "./api";
 import type { QueryResult } from "./types";
 
 export default function App() {
@@ -15,6 +18,8 @@ export default function App() {
   const [queryError, setQueryError] = createSignal<string | null>(null);
   const [activeTab, setActiveTab] = createSignal<"tree" | "history" | "saved">("tree");
   const [pendingQuery, setPendingQuery] = createSignal<string | null>(null);
+  const [showDialog, setShowDialog] = createSignal(false);
+  const [connections, { refetch: refetchConnections }] = createResource(() => api.listConnections(), { initialValue: [] });
 
   function handleResult(result: QueryResult) {
     setQueryResult(result);
@@ -30,40 +35,66 @@ export default function App() {
     setPendingQuery(query);
   }
 
+  function enterWorkspace(connectionId: string) {
+    setActiveConnectionId(connectionId);
+    refetchConnections();
+  }
+
+  function handleDialogConnect(connId: string) {
+    setShowDialog(false);
+    enterWorkspace(connId);
+  }
+
+  function goHome() {
+    setActiveConnectionId(null);
+    setQueryResult(null);
+    setQueryError(null);
+    refetchConnections();
+  }
+
   return (
     <>
-      <aside id="sidebar-panel">
-        <Sidebar onConnect={setActiveConnectionId} />
-        <div class="sidebar-tabs">
-          <button
-            class={`sidebar-tab ${activeTab() === "tree" ? "active" : ""}`}
-            onClick={() => setActiveTab("tree")}
-          >Structure</button>
-          <button
-            class={`sidebar-tab ${activeTab() === "saved" ? "active" : ""}`}
-            onClick={() => setActiveTab("saved")}
-          >Saved</button>
-          <button
-            class={`sidebar-tab ${activeTab() === "history" ? "active" : ""}`}
-            onClick={() => setActiveTab("history")}
-          >History</button>
-        </div>
-        <div class="sidebar-tab-content">
-          {activeTab() === "tree" && <StructureTree connectionId={activeConnectionId()} />}
-          {activeTab() === "history" && <HistoryPanel visible={true} onSelectQuery={selectQuery} />}
-          {activeTab() === "saved" && <SavedQueries visible={true} connectionId={activeConnectionId()} onSelectQuery={selectQuery} />}
-        </div>
-      </aside>
-      <main id="main-panel">
-        <QueryEditor
-          connectionId={activeConnectionId()}
-          onResult={handleResult}
-          onError={handleError}
-          pendingQuery={pendingQuery()}
-          onQueryConsumed={() => setPendingQuery(null)}
+      <Show when={!activeConnectionId()}>
+        <HomePage
+          onSelectConnection={enterWorkspace}
+          onShowDialog={() => setShowDialog(true)}
+          activeConnections={connections() || []}
         />
-        <ResultTable result={queryResult()} error={queryError()} />
-      </main>
+      </Show>
+
+      <Show when={activeConnectionId()}>
+        <aside id="sidebar-panel">
+          <div class="sidebar-header">
+            <button class="btn-icon" onClick={goHome} title="Home">&larr;</button>
+            <h2>Workspace</h2>
+          </div>
+          <Sidebar onConnect={enterWorkspace} />
+          <div class="sidebar-tabs">
+            <button class={`sidebar-tab ${activeTab() === "tree" ? "active" : ""}`} onClick={() => setActiveTab("tree")}>Structure</button>
+            <button class={`sidebar-tab ${activeTab() === "saved" ? "active" : ""}`} onClick={() => setActiveTab("saved")}>Saved</button>
+            <button class={`sidebar-tab ${activeTab() === "history" ? "active" : ""}`} onClick={() => setActiveTab("history")}>History</button>
+          </div>
+          <div class="sidebar-tab-content">
+            {activeTab() === "tree" && <StructureTree connectionId={activeConnectionId()} />}
+            {activeTab() === "history" && <HistoryPanel visible={true} onSelectQuery={selectQuery} />}
+            {activeTab() === "saved" && <SavedQueries visible={true} connectionId={activeConnectionId()} onSelectQuery={selectQuery} />}
+          </div>
+        </aside>
+        <main id="main-panel">
+          <QueryEditor
+            connectionId={activeConnectionId()}
+            onResult={handleResult}
+            onError={handleError}
+            pendingQuery={pendingQuery()}
+            onQueryConsumed={() => setPendingQuery(null)}
+          />
+          <ResultTable result={queryResult()} error={queryError()} />
+        </main>
+      </Show>
+
+      <Show when={showDialog()}>
+        <ConnectionDialog onClose={() => setShowDialog(false)} onConnect={handleDialogConnect} />
+      </Show>
     </>
   );
 }

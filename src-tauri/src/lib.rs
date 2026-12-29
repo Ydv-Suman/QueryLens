@@ -15,6 +15,7 @@ use commands::connections::*;
 use commands::queries::*;
 use commands::profiles::*;
 use commands::history::*;
+use commands::export::*;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -52,6 +53,9 @@ pub fn run() {
             save_query,
             get_saved_queries,
             delete_saved_query,
+            // Export
+            export_to_csv,
+            export_to_json,
         ])
         .run(tauri::generate_context!())
         .expect("Failed to start QueryLens");

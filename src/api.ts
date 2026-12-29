@@ -126,3 +126,21 @@ export async function getSavedQueries(
 export async function deleteSavedQuery(id: string): Promise<void> {
   return invoke("delete_saved_query", { id });
 }
+
+// --- Export ---
+
+export async function exportToCsv(
+  connectionId: string,
+  query: string,
+  filePath: string
+): Promise<number> {
+  return invoke("export_to_csv", { connectionId, query, filePath });
+}
+
+export async function exportToJson(
+  connectionId: string,
+  query: string,
+  filePath: string
+): Promise<number> {
+  return invoke("export_to_json", { connectionId, query, filePath });
+}
