@@ -70,6 +70,14 @@ impl ConnectionManager {
         }
     }
 
+    /// Run a sync operation on a connection's metadata.
+    pub async fn with_connection<T>(&self, id: &Uuid, f: impl FnOnce(&ActiveConnection) -> T) -> Result<T> {
+        let connections = self.connections.read().await;
+        let conn = connections.get(id)
+            .ok_or_else(|| QueryLensError::ConnectionFailed(format!("Connection {} not found", id)))?;
+        Ok(f(conn))
+    }
+
     /// Test connection health.
     pub async fn test(&self, id: &Uuid) -> Result<ConnectionStatus> {
         let connections = self.connections.read().await;

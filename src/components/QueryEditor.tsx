@@ -1,6 +1,6 @@
 // Query editor component — textarea with run/cancel and keyboard shortcuts.
 
-import { createSignal } from "solid-js";
+import { createSignal, createEffect } from "solid-js";
 import * as api from "../api";
 import type { QueryResult } from "../types";
 
@@ -8,6 +8,8 @@ interface Props {
   connectionId: string | null;
   onResult: (result: QueryResult) => void;
   onError: (error: string) => void;
+  pendingQuery?: string | null;
+  onQueryConsumed?: () => void;
 }
 
 export function QueryEditor(props: Props) {
@@ -16,7 +18,8 @@ export function QueryEditor(props: Props) {
   const [statusText, setStatusText] = createSignal("No connection");
   const [statusClass, setStatusClass] = createSignal("");
 
-  function updateStatus() {
+  // React to connection changes
+  createEffect(() => {
     if (props.connectionId) {
       setStatusText("Connected");
       setStatusClass("connected");
@@ -24,10 +27,15 @@ export function QueryEditor(props: Props) {
       setStatusText("No connection");
       setStatusClass("");
     }
-  }
+  });
 
-  // Reactive status update
-  (() => { updateStatus(); })();
+  // Accept queries from history panel
+  createEffect(() => {
+    if (props.pendingQuery) {
+      setQuery(props.pendingQuery);
+      props.onQueryConsumed?.();
+    }
+  });
 
   async function runQuery() {
     if (!props.connectionId || executing()) return;
