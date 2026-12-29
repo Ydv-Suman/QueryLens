@@ -478,6 +478,24 @@ body {
   overflow-y: auto;
 }
 
+.modal.modal-wide {
+  width: 560px;
+}
+
+.form-row {
+  display: flex;
+  gap: 16px;
+  margin-bottom: 4px;
+}
+
+.form-row > label {
+  flex: 1;
+}
+
+.form-row > label.form-full {
+  flex: 1 1 100%;
+}
+
 .modal h3 {
   font-size: 16px;
   margin-bottom: 16px;

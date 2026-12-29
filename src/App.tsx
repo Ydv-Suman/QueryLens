@@ -3,7 +3,6 @@
 import { createSignal, createResource, Show } from "solid-js";
 import { HomePage } from "./components/HomePage";
 import { ConnectionDialog } from "./components/ConnectionDialog";
-import { Sidebar } from "./components/Sidebar";
 import { QueryEditor } from "./components/QueryEditor";
 import { ResultTable } from "./components/ResultTable";
 import { StructureTree } from "./components/StructureTree";
@@ -69,9 +68,8 @@ export default function App() {
         <aside id="sidebar-panel">
           <div class="sidebar-header">
             <button class="btn-icon" onClick={goHome} title="Home">&larr;</button>
-            <h2>Workspace</h2>
+            <h2>Explorer</h2>
           </div>
-          <Sidebar onConnect={enterWorkspace} />
           <div class="sidebar-tabs">
             <button class={`sidebar-tab ${activeTab() === "tree" ? "active" : ""}`} onClick={() => setActiveTab("tree")}>Structure</button>
             <button class={`sidebar-tab ${activeTab() === "saved" ? "active" : ""}`} onClick={() => setActiveTab("saved")}>Saved</button>

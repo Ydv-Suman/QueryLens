@@ -1,4 +1,4 @@
-// New connection dialog — form for creating and testing database connections.
+// New connection dialog — two-column form layout for creating and testing database connections.
 
 import { createSignal } from "solid-js";
 import * as api from "../api";
@@ -95,57 +95,67 @@ export function ConnectionDialog(props: Props) {
 
   return (
     <div class="modal-overlay" onClick={(e) => { if (e.target === e.currentTarget) props.onClose(); }}>
-      <div class="modal">
+      <div class="modal modal-wide">
         <h3>New Connection</h3>
-        <label>
-          Name
-          <input type="text" value={name()} onInput={(e) => setName(e.currentTarget.value)} placeholder="My Database" required />
-        </label>
-        <label>
-          Type
-          <select value={dbType()} onChange={(e) => onDbTypeChange(e.currentTarget.value as DatabaseType)}>
-            <option value="postgresql">PostgreSQL</option>
-            <option value="mysql">MySQL</option>
-            <option value="sqlite">SQLite</option>
-          </select>
-        </label>
-        <label>
-          Host
-          <input type="text" value={host()} onInput={(e) => setHost(e.currentTarget.value)} placeholder={dbType() === "sqlite" ? "N/A" : "localhost"} disabled={dbType() === "sqlite"} />
-        </label>
-        <label>
-          Port
-          <input type="number" value={port()} onInput={(e) => setPort(Number(e.currentTarget.value))} disabled={dbType() === "sqlite"} />
-        </label>
-        <label>
-          Username
-          <input type="text" value={username()} onInput={(e) => setUsername(e.currentTarget.value)} />
-        </label>
-        <label>
-          Password
-          <input type="password" value={password()} onInput={(e) => setPassword(e.currentTarget.value)} />
-        </label>
-        <label>
-          Database {dbType() === "sqlite" ? "(file path)" : ""}
-          <input type="text" value={database()} onInput={(e) => setDatabase(e.currentTarget.value)} placeholder={dbType() === "sqlite" ? "/path/to/db.sqlite" : "mydb"} />
-        </label>
-        <div class="checkbox-group">
+        <div class="form-row">
           <label>
-            <input type="checkbox" checked={useTls()} onChange={(e) => setUseTls(e.currentTarget.checked)} />
-            Use TLS
+            Connection Name
+            <input type="text" value={name()} onInput={(e) => setName(e.currentTarget.value)} placeholder="My Database" required />
           </label>
           <label>
-            <input type="checkbox" checked={readOnly()} onChange={(e) => setReadOnly(e.currentTarget.checked)} />
-            Read Only
+            Database Type
+            <select value={dbType()} onChange={(e) => onDbTypeChange(e.currentTarget.value as DatabaseType)}>
+              <option value="postgresql">PostgreSQL</option>
+              <option value="mysql">MySQL</option>
+              <option value="sqlite">SQLite</option>
+            </select>
           </label>
+        </div>
+        <div class="form-row">
+          <label>
+            Host
+            <input type="text" value={host()} onInput={(e) => setHost(e.currentTarget.value)} placeholder={dbType() === "sqlite" ? "N/A" : "localhost"} disabled={dbType() === "sqlite"} />
+          </label>
+          <label>
+            Port
+            <input type="number" value={port()} onInput={(e) => setPort(Number(e.currentTarget.value))} disabled={dbType() === "sqlite"} />
+          </label>
+        </div>
+        <div class="form-row">
+          <label>
+            Username
+            <input type="text" value={username()} onInput={(e) => setUsername(e.currentTarget.value)} />
+          </label>
+          <label>
+            Password
+            <input type="password" value={password()} onInput={(e) => setPassword(e.currentTarget.value)} />
+          </label>
+        </div>
+        <div class="form-row">
+          <label class="form-full">
+            Database {dbType() === "sqlite" ? "(file path)" : ""}
+            <input type="text" value={database()} onInput={(e) => setDatabase(e.currentTarget.value)} placeholder={dbType() === "sqlite" ? "/path/to/db.sqlite" : "mydb"} />
+          </label>
+        </div>
+        <div class="form-row">
+          <div class="checkbox-group">
+            <label>
+              <input type="checkbox" checked={useTls()} onChange={(e) => setUseTls(e.currentTarget.checked)} />
+              Use TLS
+            </label>
+            <label>
+              <input type="checkbox" checked={readOnly()} onChange={(e) => setReadOnly(e.currentTarget.checked)} />
+              Read Only
+            </label>
+          </div>
         </div>
         <div class="modal-actions">
           <button class="btn-secondary" onClick={props.onClose}>Cancel</button>
           <button class="btn-secondary" onClick={testConn} disabled={testing()}>
-            {testing() ? "Testing..." : "Test"}
+            {testing() ? "Testing..." : "Test Connection"}
           </button>
           <button class="btn-primary" onClick={saveAndConnect} disabled={saving()}>
-            {saving() ? "Saving..." : "Save & Connect"}
+            {saving() ? "Connecting..." : "Save & Connect"}
           </button>
         </div>
       </div>
