@@ -1,37 +1,66 @@
 # QueryLens
 
-Fast, universal desktop database client built with Rust and Tauri.
+<p align="center">
+  <img src="src-tauri/icons/icon.png" alt="QueryLens Logo" width="128" height="128" />
+</p>
+
+<p align="center">
+  <strong>Fast, universal desktop database client built with Rust and Tauri.</strong>
+</p>
+
+<p align="center">
+  <a href="#features">Features</a> &bull;
+  <a href="#supported-databases">Databases</a> &bull;
+  <a href="#installation">Install</a> &bull;
+  <a href="#development">Development</a> &bull;
+  <a href="#architecture">Architecture</a> &bull;
+  <a href="#license">License</a>
+</p>
+
+---
 
 ## Features
 
-- **Universal database support** — SQL, Document, Key-Value, Search, Wide-Column, Graph, Vector, Time-Series, Message Queues
-- **Minimal memory footprint** — sub-second startup, <80MB idle, <100ms UI response
-- **Secure by default** — OS keychain for credentials, TLS verification, no cloud sync
-- **All data local** — connection profiles, query history, saved queries stay on your machine
+- **30+ databases** — SQL, NoSQL, Graph, Vector, Time-Series, Message Queues
+- **Lightweight** — sub-second startup, ~80MB memory, native performance
+- **Secure by default** — OS keychain for credentials, TLS support, no telemetry
+- **100% local** — no cloud, no accounts, no data leaves your machine
 - **Cross-platform** — macOS, Windows, Linux
+- **Connection string paste** — paste `postgresql://user:pass@host/db` and go
+- **Syntax highlighting** — query editor with line numbers and keyword coloring
+- **Query history & saved queries** — searchable, per-connection
+- **Export** — CSV and JSON export with native file dialogs
+- **Structure browser** — explore databases, tables, collections, keyspaces
+- **Adaptive forms** — connection dialog adapts fields per database type
 
 ## Supported Databases
 
 | Category | Databases |
 |----------|-----------|
-| SQL | PostgreSQL, MySQL, MariaDB, SQLite, SQL Server, CockroachDB, ClickHouse |
-| Document | MongoDB, CouchDB, Firebase Firestore |
-| Key-Value | Redis, DynamoDB, etcd |
-| Search | Elasticsearch, OpenSearch, Apache Solr |
-| Wide-Column | Apache Cassandra, ScyllaDB, HBase |
-| Graph | Neo4j, ArangoDB, Amazon Neptune |
-| Vector | Qdrant, Milvus, Weaviate, Pinecone, Chroma, pgvector |
-| Time-Series | InfluxDB, TimescaleDB, Prometheus |
-| Message Queue | Kafka, RabbitMQ |
+| **SQL** | PostgreSQL, MySQL, SQLite, SQL Server, CockroachDB, ClickHouse |
+| **NoSQL** | MongoDB, CouchDB, Firestore |
+| **Key-Value** | Redis, DynamoDB, etcd |
+| **Search** | Elasticsearch, OpenSearch, Solr |
+| **Wide-Column** | Cassandra, ScyllaDB, HBase |
+| **Graph** | Neo4j, ArangoDB, Neptune |
+| **Vector** | Qdrant, Milvus, Weaviate, Pinecone, Chroma, pgvector |
+| **Time-Series** | InfluxDB, TimescaleDB, Prometheus |
+| **Message Queue** | Kafka, RabbitMQ |
 
-## Tech Stack
+> Works with managed services too — Neon, PlanetScale, MongoDB Atlas, Amazon RDS, etc.
 
-- **Backend**: Rust (Tauri 2.x)
-- **Frontend**: TypeScript + Vite
-- **Local State**: SQLite (via sqlx)
-- **Credentials**: OS Keychain (macOS Keychain / Windows Credential Manager / Linux Secret Service)
+## Installation
 
-## Development
+### From Source
+
+```bash
+git clone https://github.com/Ydv-Suman/QueryLens.git
+cd QueryLens
+npm install
+npm run tauri build
+```
+
+The built app will be in `src-tauri/target/release/bundle/`.
 
 ### Prerequisites
 
@@ -39,33 +68,44 @@ Fast, universal desktop database client built with Rust and Tauri.
 - Node.js 18+
 - npm
 
-### Setup
+## Development
 
 ```bash
 npm install
 npm run tauri dev
 ```
 
-### Build
+## Tech Stack
 
-```bash
-npm run tauri build
-```
+| Layer | Technology |
+|-------|-----------|
+| **Backend** | Rust, Tauri 2.x |
+| **Frontend** | TypeScript, SolidJS, Vite |
+| **Local State** | SQLite (sqlx) |
+| **Credentials** | OS Keychain (macOS Keychain / Windows Credential Manager / Linux Secret Service) |
 
 ## Architecture
 
 ```
 src-tauri/src/
 ├── lib.rs              # Application entry point
-├── error.rs            # Centralized error handling
+├── error.rs            # Centralized error handling with human-readable messages
 ├── db/
 │   ├── adapter.rs      # DatabaseAdapter trait (core abstraction)
-│   ├── types.rs        # Shared data types (CellValue, StructureNode, etc.)
+│   ├── types.rs        # Shared types (CellValue, StructureNode, QueryResult)
 │   ├── connection.rs   # Connection manager (lifecycle, pooling)
 │   └── adapters/       # Per-database implementations
 │       ├── postgresql.rs
 │       ├── mysql.rs
-│       └── sqlite.rs
+│       ├── sqlite.rs
+│       ├── mongodb.rs
+│       ├── redis.rs
+│       ├── elasticsearch.rs
+│       ├── cassandra.rs
+│       ├── neo4j.rs
+│       ├── clickhouse.rs
+│       ├── influxdb.rs
+│       └── kafka.rs
 ├── state/
 │   ├── app_state.rs    # Local SQLite for profiles, history, saved queries
 │   ├── keychain.rs     # OS credential store integration
@@ -74,14 +114,45 @@ src-tauri/src/
     ├── connections.rs
     ├── queries.rs
     ├── profiles.rs
-    └── history.rs
+    ├── history.rs
+    └── export.rs
 
-src/                    # Frontend (TypeScript)
-├── main.ts
-├── styles.css
+src/                    # Frontend (TypeScript + SolidJS)
+├── App.tsx             # Root component
+├── api.ts              # Tauri IPC client
+├── types.ts            # Shared types with DB metadata
+├── styles.css          # Dark theme styles
 └── components/
+    ├── HomePage.tsx         # Landing page with saved connections
+    ├── ConnectionDialog.tsx # Adaptive connection form
+    ├── QueryEditor.tsx      # Editor with syntax highlighting + line numbers
+    ├── QueryTabs.tsx        # Multi-tab query workspace
+    ├── ResultTable.tsx      # Paginated results with export
+    ├── StructureTree.tsx    # Database structure browser
+    ├── HistoryPanel.tsx     # Query history
+    ├── SavedQueries.tsx     # Saved queries management
+    ├── AlertDialog.tsx      # Custom styled alert modals
+    └── DbIcon.tsx           # Database brand icons
 ```
+
+## Security
+
+- Passwords stored in **OS keychain** — never in plaintext files
+- **No telemetry**, no analytics, no network calls except to your databases
+- **No cloud sync** — everything stays on your machine
+- TLS support for all connection types
+- Read-only mode available per connection
+
+## Contributing
+
+Contributions welcome! Please open an issue first to discuss what you'd like to change.
+
+1. Fork the repo
+2. Create your branch (`git checkout -b feature/my-feature`)
+3. Commit your changes
+4. Push to the branch
+5. Open a Pull Request
 
 ## License
 
-MIT
+[MIT](LICENSE) — free to use, modify, and distribute.
