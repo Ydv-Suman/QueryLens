@@ -60,9 +60,13 @@ Grab the latest release for your platform:
 
 | Platform | Download |
 |----------|----------|
-| **macOS (Apple Silicon)** | [QueryLens.dmg](https://github.com/Ydv-Suman/QueryLens/releases/latest/download/QueryLens_0.1.0_aarch64.dmg) |
-| **Windows** | Coming soon |
-| **Linux** | Coming soon |
+| **macOS (Apple Silicon)** | [QueryLens_0.1.0_aarch64.dmg](https://github.com/Ydv-Suman/QueryLens/releases/latest/download/QueryLens_0.1.0_aarch64.dmg) |
+| **macOS (Intel)** | [QueryLens_0.1.0_x64.dmg](https://github.com/Ydv-Suman/QueryLens/releases/latest/download/QueryLens_0.1.0_x64.dmg) |
+| **Windows (installer)** | [QueryLens_0.1.0_x64-setup.exe](https://github.com/Ydv-Suman/QueryLens/releases/latest/download/QueryLens_0.1.0_x64-setup.exe) |
+| **Windows (MSI)** | [QueryLens_0.1.0_x64_en-US.msi](https://github.com/Ydv-Suman/QueryLens/releases/latest/download/QueryLens_0.1.0_x64_en-US.msi) |
+| **Linux (Debian/Ubuntu)** | [QueryLens_0.1.0_amd64.deb](https://github.com/Ydv-Suman/QueryLens/releases/latest/download/QueryLens_0.1.0_amd64.deb) |
+| **Linux (AppImage)** | [QueryLens_0.1.0_amd64.AppImage](https://github.com/Ydv-Suman/QueryLens/releases/latest/download/QueryLens_0.1.0_amd64.AppImage) |
+| **Linux (RPM)** | [QueryLens-0.1.0-1.x86_64.rpm](https://github.com/Ydv-Suman/QueryLens/releases/latest/download/QueryLens-0.1.0-1.x86_64.rpm) |
 
 Or browse all releases: [Releases](https://github.com/Ydv-Suman/QueryLens/releases)
 
