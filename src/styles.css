@@ -821,6 +821,13 @@ body {
   font-size: 13px;
 }
 
+.load-more {
+  display: flex;
+  justify-content: center;
+  padding: 12px;
+  border-top: 1px solid var(--border);
+}
+
 /* --- Status Bar --- */
 
 .status-bar {

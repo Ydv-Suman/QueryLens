@@ -1,7 +1,7 @@
 // Result table component — renders query results.
 // Includes export button for CSV/JSON using native file dialog.
 
-import { Show, For } from "solid-js";
+import { Show, For, createSignal } from "solid-js";
 import { save } from "@tauri-apps/plugin-dialog";
 import * as api from "../api";
 import type { QueryResult, CellValue } from "../types";
@@ -14,6 +14,37 @@ interface Props {
 }
 
 export function ResultTable(props: Props) {
+  const [loading, setLoading] = createSignal(false);
+  const [allRows, setAllRows] = createSignal<CellValue[][]>([]);
+  const [offset, setOffset] = createSignal(0);
+  const [hasMore, setHasMore] = createSignal(false);
+
+  // Track when result changes to reset pagination
+  let lastResult: QueryResult | null = null;
+  function getRows() {
+    if (props.result !== lastResult) {
+      lastResult = props.result;
+      setAllRows(props.result?.rows || []);
+      setOffset(props.result?.row_count || 0);
+      setHasMore(props.result?.has_more || false);
+    }
+    return allRows();
+  }
+
+  async function loadMore() {
+    if (!props.connectionId || !props.currentQuery || loading()) return;
+    setLoading(true);
+    try {
+      const result = await api.executeQuery(props.connectionId, props.currentQuery, 500, offset());
+      setAllRows((prev) => [...prev, ...result.rows]);
+      setOffset((prev) => prev + result.row_count);
+      setHasMore(result.has_more);
+    } catch (e: any) {
+      console.error("Load more failed:", e);
+    } finally {
+      setLoading(false);
+    }
+  }
   function renderCell(cell: CellValue): string {
     if (cell.type === "Null") return '<span class="null-value">NULL</span>';
     if (cell.type === "Bool") return String(cell.value);
@@ -81,8 +112,8 @@ export function ResultTable(props: Props) {
       <Show when={props.result && props.result.columns.length > 0}>
         <div class="result-toolbar">
           <span class="result-count">
-            {props.result!.row_count} rows ({props.result!.execution_time_ms}ms)
-            {props.result!.has_more ? " — more available" : ""}
+            {getRows().length} rows ({props.result!.execution_time_ms}ms)
+            {hasMore() ? " — more available" : ""}
           </span>
           <div class="result-actions">
             <button class="btn-secondary btn-sm" onClick={exportCsv}>Export CSV</button>
@@ -100,7 +131,7 @@ export function ResultTable(props: Props) {
               </tr>
             </thead>
             <tbody>
-              <For each={props.result!.rows}>
+              <For each={getRows()}>
                 {(row, i) => (
                   <tr>
                     <td class="row-num">{i() + 1}</td>
@@ -112,6 +143,13 @@ export function ResultTable(props: Props) {
               </For>
             </tbody>
           </table>
+          <Show when={hasMore()}>
+            <div class="load-more">
+              <button class="btn-secondary" onClick={loadMore} disabled={loading()}>
+                {loading() ? "Loading..." : "Load More Rows"}
+              </button>
+            </div>
+          </Show>
         </div>
       </Show>
     </div>
