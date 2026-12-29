@@ -510,26 +510,41 @@ body {
   background: var(--text-muted);
 }
 
-/* --- Sidebar actions --- */
+/* --- Sidebar tabs --- */
 
-.sidebar-actions {
+.sidebar-tabs {
   display: flex;
-  gap: 4px;
-  padding: 8px 12px;
   border-top: 1px solid var(--border);
   border-bottom: 1px solid var(--border);
 }
 
-.sidebar-btn {
+.sidebar-tab {
   flex: 1;
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: var(--text-muted);
   font-size: 11px;
-  padding: 4px 8px;
+  font-weight: 600;
+  padding: 8px 4px;
+  cursor: pointer;
+  transition: color 0.15s, border-color 0.15s;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
 }
 
-.sidebar-btn.active {
-  background: var(--bg-tertiary);
-  border-color: var(--accent);
+.sidebar-tab:hover {
+  color: var(--text-primary);
+}
+
+.sidebar-tab.active {
   color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+
+.sidebar-tab-content {
+  flex: 1;
+  overflow-y: auto;
 }
 
 /* --- History Panel --- */
@@ -590,6 +605,51 @@ body {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* --- Saved Queries --- */
+
+.saved-queries-panel {
+  overflow-y: auto;
+}
+
+.saved-query-name {
+  font-weight: 600;
+  font-size: 12px;
+  color: var(--text-primary);
+  margin-bottom: 2px;
+}
+
+.saved-query-preview {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-secondary);
+  background: var(--bg-primary);
+  padding: 8px;
+  border-radius: var(--radius);
+  margin: 8px 0;
+  white-space: pre-wrap;
+  max-height: 120px;
+  overflow-y: auto;
+}
+
+.delete-sq-btn {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  font-size: 14px;
+}
+
+.history-item {
+  position: relative;
+}
+
+/* --- Editor shortcuts hint --- */
+
+.editor-shortcuts {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-left: 8px;
 }
 
 /* --- Error state --- */

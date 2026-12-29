@@ -1,7 +1,8 @@
-// Query editor component — textarea with run/cancel and keyboard shortcuts.
+// Query editor component — textarea with run/cancel/save and keyboard shortcuts.
 
-import { createSignal, createEffect } from "solid-js";
+import { createSignal, createEffect, Show } from "solid-js";
 import * as api from "../api";
+import { SaveQueryDialog } from "./SavedQueries";
 import type { QueryResult } from "../types";
 
 interface Props {
@@ -17,8 +18,8 @@ export function QueryEditor(props: Props) {
   const [executing, setExecuting] = createSignal(false);
   const [statusText, setStatusText] = createSignal("No connection");
   const [statusClass, setStatusClass] = createSignal("");
+  const [showSaveDialog, setShowSaveDialog] = createSignal(false);
 
-  // React to connection changes
   createEffect(() => {
     if (props.connectionId) {
       setStatusText("Connected");
@@ -29,7 +30,6 @@ export function QueryEditor(props: Props) {
     }
   });
 
-  // Accept queries from history panel
   createEffect(() => {
     if (props.pendingQuery) {
       setQuery(props.pendingQuery);
@@ -75,6 +75,11 @@ export function QueryEditor(props: Props) {
       e.preventDefault();
       runQuery();
     }
+    // Ctrl+S to save query
+    if ((e.ctrlKey || e.metaKey) && e.key === "s") {
+      e.preventDefault();
+      if (query().trim()) setShowSaveDialog(true);
+    }
     if (e.key === "Tab") {
       e.preventDefault();
       const target = e.currentTarget as HTMLTextAreaElement;
@@ -96,7 +101,7 @@ export function QueryEditor(props: Props) {
           onClick={runQuery}
           disabled={!props.connectionId || executing()}
         >
-          Run (Ctrl+Enter)
+          Run
         </button>
         <button
           class="btn-secondary"
@@ -105,7 +110,15 @@ export function QueryEditor(props: Props) {
         >
           Cancel
         </button>
+        <button
+          class="btn-secondary"
+          onClick={() => { if (query().trim()) setShowSaveDialog(true); }}
+          disabled={!query().trim()}
+        >
+          Save
+        </button>
         <span class={`editor-status ${statusClass()}`}>{statusText()}</span>
+        <span class="editor-shortcuts">Ctrl+Enter: Run | Ctrl+S: Save</span>
       </div>
       <textarea
         class="query-textarea"
@@ -115,6 +128,14 @@ export function QueryEditor(props: Props) {
         onInput={(e) => setQuery(e.currentTarget.value)}
         onKeyDown={handleKeyDown}
       />
+      <Show when={showSaveDialog()}>
+        <SaveQueryDialog
+          query={query()}
+          connectionId={props.connectionId}
+          onClose={() => setShowSaveDialog(false)}
+          onSaved={() => {}}
+        />
+      </Show>
     </div>
   );
 }

@@ -6,13 +6,14 @@ import { QueryEditor } from "./components/QueryEditor";
 import { ResultTable } from "./components/ResultTable";
 import { StructureTree } from "./components/StructureTree";
 import { HistoryPanel } from "./components/HistoryPanel";
+import { SavedQueries } from "./components/SavedQueries";
 import type { QueryResult } from "./types";
 
 export default function App() {
   const [activeConnectionId, setActiveConnectionId] = createSignal<string | null>(null);
   const [queryResult, setQueryResult] = createSignal<QueryResult | null>(null);
   const [queryError, setQueryError] = createSignal<string | null>(null);
-  const [showHistory, setShowHistory] = createSignal(false);
+  const [activeTab, setActiveTab] = createSignal<"tree" | "history" | "saved">("tree");
   const [pendingQuery, setPendingQuery] = createSignal<string | null>(null);
 
   function handleResult(result: QueryResult) {
@@ -25,7 +26,7 @@ export default function App() {
     setQueryResult(null);
   }
 
-  function selectHistoryQuery(query: string) {
+  function selectQuery(query: string) {
     setPendingQuery(query);
   }
 
@@ -33,16 +34,25 @@ export default function App() {
     <>
       <aside id="sidebar-panel">
         <Sidebar onConnect={setActiveConnectionId} />
-        <div class="sidebar-actions">
+        <div class="sidebar-tabs">
           <button
-            class={`btn-secondary sidebar-btn ${showHistory() ? "active" : ""}`}
-            onClick={() => setShowHistory(!showHistory())}
-          >
-            History
-          </button>
+            class={`sidebar-tab ${activeTab() === "tree" ? "active" : ""}`}
+            onClick={() => setActiveTab("tree")}
+          >Structure</button>
+          <button
+            class={`sidebar-tab ${activeTab() === "saved" ? "active" : ""}`}
+            onClick={() => setActiveTab("saved")}
+          >Saved</button>
+          <button
+            class={`sidebar-tab ${activeTab() === "history" ? "active" : ""}`}
+            onClick={() => setActiveTab("history")}
+          >History</button>
         </div>
-        <StructureTree connectionId={activeConnectionId()} />
-        <HistoryPanel visible={showHistory()} onSelectQuery={selectHistoryQuery} />
+        <div class="sidebar-tab-content">
+          {activeTab() === "tree" && <StructureTree connectionId={activeConnectionId()} />}
+          {activeTab() === "history" && <HistoryPanel visible={true} onSelectQuery={selectQuery} />}
+          {activeTab() === "saved" && <SavedQueries visible={true} connectionId={activeConnectionId()} onSelectQuery={selectQuery} />}
+        </div>
       </aside>
       <main id="main-panel">
         <QueryEditor
