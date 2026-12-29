@@ -4,28 +4,12 @@ import { createSignal, createResource, For, Show } from "solid-js";
 import * as api from "../api";
 import type { ConnectionProfile, ConnectionInfo } from "../types";
 import { DB_TYPE_INFO } from "../types";
+import { showAlert } from "./AlertDialog";
+import { DbIcon } from "./DbIcon";
 
 // Global refresh trigger for profiles list
 const [profilesVersion, setProfilesVersion] = createSignal(0);
 export function refreshProfiles() { setProfilesVersion((v) => v + 1); }
-
-/** Simple text-based icons per DB category. */
-const DB_ICONS: Record<string, string> = {
-  postgresql: "🐘",
-  mysql: "🐬",
-  sqlite: "📦",
-  sqlserver: "🗄️",
-  cockroachdb: "🪳",
-  clickhouse: "⚡",
-  mongodb: "🍃",
-  redis: "🔴",
-  elasticsearch: "🔍",
-  cassandra: "👁️",
-  neo4j: "🔗",
-  qdrant: "📐",
-  influxdb: "📈",
-  kafka: "📨",
-};
 
 interface Props {
   onSelectConnection: (connectionId: string) => void;
@@ -63,12 +47,16 @@ export function HomePage(props: Props) {
       });
       props.onSelectConnection(connId);
     } catch (e: any) {
-      alert(`Connection failed: ${e.message || e}`);
+      showAlert(`Connection failed: ${e.message || e}`, "error");
     }
   }
 
   function selectActive(conn: ConnectionInfo) {
     props.onSelectConnection(conn.id);
+  }
+
+  function profileForConn(conn: ConnectionInfo): ConnectionProfile | undefined {
+    return (profiles() || []).find((p) => p.name === conn.name && p.db_type === conn.db_type);
   }
 
   function allConnections() {
@@ -84,9 +72,6 @@ export function HomePage(props: Props) {
     };
   }
 
-  function dbIcon(dbType: string): string {
-    return DB_ICONS[dbType] || "🗃️";
-  }
 
   return (
     <div class="home-layout">
@@ -99,12 +84,20 @@ export function HomePage(props: Props) {
           <Show when={allConnections().active.length > 0}>
             <For each={allConnections().active}>
               {(conn) => {
-                const info = DB_TYPE_INFO[conn.db_type] || { label: conn.db_type, category: "" };
+                const profile = profileForConn(conn);
                 return (
                   <div class="home-conn-item active" onClick={() => selectActive(conn)}>
-                    <span class="home-conn-icon">{dbIcon(conn.db_type)}</span>
+                    <span class="home-conn-icon"><DbIcon dbType={conn.db_type} size={20} /></span>
                     <span class="home-conn-name">{conn.name}</span>
                     <span class="home-conn-dot connected" title="Connected" />
+                    <span class="home-conn-spacer" />
+                    {profile && (
+                      <button
+                        class="home-conn-edit"
+                        onClick={(e) => { e.stopPropagation(); props.onEditProfile?.(profile); }}
+                        title="Edit"
+                      >✎</button>
+                    )}
                   </div>
                 );
               }}
@@ -113,8 +106,9 @@ export function HomePage(props: Props) {
           <For each={allConnections().saved}>
             {(profile) => (
               <div class="home-conn-item" onClick={() => connectAndSelect(profile)}>
-                <span class="home-conn-icon">{dbIcon(profile.db_type)}</span>
+                <span class="home-conn-icon"><DbIcon dbType={profile.db_type} size={20} /></span>
                 <span class="home-conn-name">{profile.name}</span>
+                <span class="home-conn-spacer" />
                 <button
                   class="home-conn-edit"
                   onClick={(e) => { e.stopPropagation(); props.onEditProfile?.(profile); }}

@@ -134,6 +134,7 @@ impl ConnectionManager {
     }
 
     /// Disconnect all connections (app shutdown).
+    #[allow(dead_code)]
     pub async fn disconnect_all(&self) {
         let mut connections = self.connections.write().await;
         for (_, mut conn) in connections.drain() {

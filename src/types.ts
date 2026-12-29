@@ -116,23 +116,72 @@ export interface AppError {
   message: string;
 }
 
+// Field visibility per database type
+interface DbFieldConfig {
+  host?: boolean;    // default true
+  port?: boolean;    // default true
+  username?: boolean; // default true
+  password?: boolean; // default true
+  database?: boolean; // default true
+  databaseLabel?: string; // override "Database" label
+  databasePlaceholder?: string;
+  usernamePlaceholder?: string;
+  passwordLabel?: string;
+  passwordPlaceholder?: string;
+}
+
+interface DbTypeEntry {
+  label: string;
+  category: string;
+  defaultPort: number | null;
+  defaultUser?: string;
+  fields?: DbFieldConfig;
+}
+
 // Database type metadata for UI display
-export const DB_TYPE_INFO: Record<
-  string,
-  { label: string; category: string; defaultPort: number | null }
-> = {
-  postgresql: { label: "PostgreSQL", category: "SQL", defaultPort: 5432 },
-  mysql: { label: "MySQL", category: "SQL", defaultPort: 3306 },
-  sqlite: { label: "SQLite", category: "SQL", defaultPort: null },
-  sqlserver: { label: "SQL Server", category: "SQL", defaultPort: 1433 },
-  cockroachdb: { label: "CockroachDB", category: "SQL", defaultPort: 26257 },
-  clickhouse: { label: "ClickHouse", category: "SQL", defaultPort: 9000 },
-  mongodb: { label: "MongoDB", category: "Document", defaultPort: 27017 },
-  redis: { label: "Redis", category: "Key-Value", defaultPort: 6379 },
-  elasticsearch: { label: "Elasticsearch", category: "Search", defaultPort: 9200 },
-  cassandra: { label: "Cassandra", category: "Wide-Column", defaultPort: 9042 },
-  neo4j: { label: "Neo4j", category: "Graph", defaultPort: 7687 },
-  qdrant: { label: "Qdrant", category: "Vector", defaultPort: 6334 },
-  influxdb: { label: "InfluxDB", category: "Time-Series", defaultPort: 8086 },
-  kafka: { label: "Kafka", category: "Message Queue", defaultPort: 9092 },
+export const DB_TYPE_INFO: Record<string, DbTypeEntry> = {
+  postgresql: { label: "PostgreSQL", category: "SQL", defaultPort: 5432, defaultUser: "postgres" },
+  mysql: { label: "MySQL", category: "SQL", defaultPort: 3306, defaultUser: "root" },
+  sqlite: {
+    label: "SQLite", category: "SQL", defaultPort: null,
+    fields: { host: false, port: false, username: false, password: false, databaseLabel: "File Path", databasePlaceholder: "/path/to/database.sqlite" },
+  },
+  sqlserver: { label: "SQL Server", category: "SQL", defaultPort: 1433, defaultUser: "sa" },
+  cockroachdb: { label: "CockroachDB", category: "SQL", defaultPort: 26257, defaultUser: "root" },
+  clickhouse: {
+    label: "ClickHouse", category: "SQL", defaultPort: 8123, defaultUser: "default",
+    fields: { databaseLabel: "Database", databasePlaceholder: "default" },
+  },
+  mongodb: {
+    label: "MongoDB", category: "NoSQL", defaultPort: 27017,
+    fields: { databaseLabel: "Database", databasePlaceholder: "admin", usernamePlaceholder: "(optional)" },
+  },
+  redis: {
+    label: "Redis", category: "Key-Value", defaultPort: 6379,
+    fields: { username: false, databaseLabel: "DB Number", databasePlaceholder: "0", passwordPlaceholder: "(optional)" },
+  },
+  elasticsearch: {
+    label: "Elasticsearch", category: "Search", defaultPort: 9200,
+    fields: { database: false, usernamePlaceholder: "(optional)", passwordPlaceholder: "(optional)" },
+  },
+  cassandra: {
+    label: "Cassandra", category: "Wide-Column", defaultPort: 9042,
+    fields: { databaseLabel: "Keyspace", databasePlaceholder: "(optional)", usernamePlaceholder: "(optional)" },
+  },
+  neo4j: {
+    label: "Neo4j", category: "Graph", defaultPort: 7687, defaultUser: "neo4j",
+    fields: { databaseLabel: "Database", databasePlaceholder: "neo4j" },
+  },
+  qdrant: {
+    label: "Qdrant", category: "Vector", defaultPort: 6334,
+    fields: { username: false, database: false, passwordLabel: "API Key", passwordPlaceholder: "(optional)" },
+  },
+  influxdb: {
+    label: "InfluxDB", category: "Time-Series", defaultPort: 8086,
+    fields: { username: false, databaseLabel: "Organization", databasePlaceholder: "my-org", passwordLabel: "API Token", passwordPlaceholder: "your-influxdb-token" },
+  },
+  kafka: {
+    label: "Kafka", category: "Message Queue", defaultPort: 8082,
+    fields: { username: false, password: false, database: false },
+  },
 };

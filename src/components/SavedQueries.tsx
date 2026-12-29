@@ -2,6 +2,7 @@
 
 import { createSignal, createResource, For, Show } from "solid-js";
 import * as api from "../api";
+import { showAlert } from "./AlertDialog";
 
 // Global refresh trigger — bump after save/delete to refetch list
 const [savedQueriesVersion, setSavedQueriesVersion] = createSignal(0);
@@ -64,7 +65,7 @@ export function SaveQueryDialog(props: { query: string; connectionId: string | n
       props.onSaved();
       props.onClose();
     } catch (e: any) {
-      alert(`Save failed: ${e.message || e}`);
+      showAlert(`Save failed: ${e.message || e}`, "error");
     } finally {
       setSaving(false);
     }

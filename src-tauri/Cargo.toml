@@ -5,6 +5,10 @@ description = "Fast, universal desktop database client"
 authors = ["Suman Yadav"]
 edition = "2024"
 
+[[bin]]
+name = "QueryLens"
+path = "src/main.rs"
+
 [lib]
 name = "querylens_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
@@ -27,8 +31,19 @@ tokio = { version = "1", features = ["full"] }
 
 # Database drivers
 sqlx = { version = "0.8", features = ["runtime-tokio-rustls", "postgres", "mysql", "sqlite", "chrono", "uuid", "json"] }
-# mongodb = "3"
-# redis = { version = "0.27", features = ["tokio-comp", "connection-manager"] }
+mongodb = "3"
+redis = { version = "0.27", features = ["tokio-comp", "connection-manager"] }
+scylla = "0.15"
+neo4rs = "0.8"
+
+# HTTP client — used by Elasticsearch, ClickHouse, InfluxDB, Kafka adapters
+reqwest = { version = "0.12", features = ["json", "rustls-tls"] }
+
+# Stream utils for MongoDB cursor iteration
+futures = "0.3"
+
+# IndexMap for ordered key collection
+indexmap = "2"
 
 # Local state — using sqlx sqlite to avoid native lib conflicts
 

@@ -43,6 +43,7 @@ impl Default for ConnectionConfig {
 pub struct QueryOptions {
     pub batch_size: usize,
     pub offset: usize,
+    #[allow(dead_code)]
     pub timeout_ms: Option<u64>,
 }
 
@@ -57,6 +58,7 @@ impl Default for QueryOptions {
 }
 
 #[async_trait]
+#[allow(dead_code)]
 pub trait DatabaseAdapter: Send + Sync {
     /// Open connection to the database.
     async fn connect(&mut self, config: &ConnectionConfig) -> Result<()>;

@@ -4,7 +4,9 @@ import { createSignal, createResource, For, Show } from "solid-js";
 import * as api from "../api";
 import type { ConnectionProfile, ConnectionInfo, DatabaseType } from "../types";
 import { DB_TYPE_INFO } from "../types";
+import { DbIcon } from "./DbIcon";
 import { ConnectionDialog } from "./ConnectionDialog";
+import { showAlert } from "./AlertDialog";
 
 interface Props {
   onConnect: (connectionId: string) => void;
@@ -31,7 +33,7 @@ export function Sidebar(props: Props) {
       props.onConnect(connId);
       refetchConnections();
     } catch (e: any) {
-      alert(`Connection failed: ${e.message || e}`);
+      showAlert(`Connection failed: ${e.message || e}`, "error");
     }
   }
 
@@ -40,7 +42,7 @@ export function Sidebar(props: Props) {
       await api.disconnectDatabase(id);
       refetchConnections();
     } catch (e: any) {
-      alert(`Disconnect failed: ${e.message || e}`);
+      showAlert(`Disconnect failed: ${e.message || e}`, "error");
     }
   }
 
@@ -50,7 +52,7 @@ export function Sidebar(props: Props) {
       await api.deleteConnectionProfile(id);
       refetchProfiles();
     } catch (e: any) {
-      alert(`Delete failed: ${e.message || e}`);
+      showAlert(`Delete failed: ${e.message || e}`, "error");
     }
   }
 
@@ -74,6 +76,7 @@ export function Sidebar(props: Props) {
             return (
               <div class="active-connection connection-item" onClick={() => props.onConnect(conn.id)}>
                 <span class="status-dot connected" />
+                <DbIcon dbType={conn.db_type} />
                 <div class="conn-info">
                   <span class="conn-name">{conn.name}</span>
                   <span class="conn-type">{info.label}</span>
@@ -100,7 +103,7 @@ export function Sidebar(props: Props) {
             return (
               <Show when={!isActive()}>
                 <div class="profile-item connection-item" onClick={() => connectProfile(profile)}>
-                  <span class="status-dot" />
+                  <DbIcon dbType={profile.db_type} />
                   <div class="conn-info">
                     <span class="conn-name">{profile.name}</span>
                     <span class="conn-type">

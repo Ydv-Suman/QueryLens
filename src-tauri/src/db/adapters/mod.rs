@@ -3,6 +3,15 @@
 pub mod postgresql;
 pub mod mysql;
 pub mod sqlite;
+pub mod mongodb;
+pub mod redis;
+pub mod elasticsearch;
+#[allow(deprecated)]
+pub mod cassandra;
+pub mod neo4j;
+pub mod clickhouse;
+pub mod influxdb;
+pub mod kafka;
 
 use crate::db::adapter::DatabaseAdapter;
 use crate::db::types::DatabaseType;
@@ -19,6 +28,30 @@ pub fn create_adapter(db_type: &DatabaseType) -> Result<Box<dyn DatabaseAdapter>
         }
         DatabaseType::Sqlite => {
             Ok(Box::new(sqlite::SqliteAdapter::new()))
+        }
+        DatabaseType::MongoDB => {
+            Ok(Box::new(mongodb::MongoDbAdapter::new()))
+        }
+        DatabaseType::Redis => {
+            Ok(Box::new(redis::RedisAdapter::new()))
+        }
+        DatabaseType::Elasticsearch | DatabaseType::OpenSearch => {
+            Ok(Box::new(elasticsearch::ElasticsearchAdapter::new()))
+        }
+        DatabaseType::Cassandra | DatabaseType::ScyllaDb => {
+            Ok(Box::new(cassandra::CassandraAdapter::new()))
+        }
+        DatabaseType::Neo4j | DatabaseType::Neptune => {
+            Ok(Box::new(neo4j::Neo4jAdapter::new()))
+        }
+        DatabaseType::ClickHouse => {
+            Ok(Box::new(clickhouse::ClickHouseAdapter::new()))
+        }
+        DatabaseType::InfluxDb => {
+            Ok(Box::new(influxdb::InfluxDbAdapter::new()))
+        }
+        DatabaseType::Kafka => {
+            Ok(Box::new(kafka::KafkaAdapter::new()))
         }
         other => Err(QueryLensError::UnsupportedDatabase(format!("{:?}", other))),
     }

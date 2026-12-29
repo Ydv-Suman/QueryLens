@@ -5,6 +5,7 @@ import { Show, For, createSignal } from "solid-js";
 import { save } from "@tauri-apps/plugin-dialog";
 import * as api from "../api";
 import type { QueryResult, CellValue } from "../types";
+import { showAlert } from "./AlertDialog";
 
 interface Props {
   result: QueryResult | null;
@@ -120,12 +121,22 @@ export function ResultTable(props: Props) {
     document.addEventListener("mouseup", onUp);
   }
 
+  function unwrapCellValue(cell: CellValue): unknown {
+    if (cell.type === "Null") return null;
+    if (cell.type === "Array") return (cell.value as CellValue[]).map(unwrapCellValue);
+    if (cell.type === "Json") return cell.value;
+    return cell.value;
+  }
+
   function renderCell(cell: CellValue): string {
     if (cell.type === "Null") return '<span class="null-value">NULL</span>';
     if (cell.type === "Bool") return String(cell.value);
-    if (cell.type === "Json") return `<span class="json-value">${escapeHtml(JSON.stringify(cell.value))}</span>`;
+    if (cell.type === "Json") return `<span class="json-value">${escapeHtml(JSON.stringify(cell.value, null, 2))}</span>`;
     if (cell.type === "Bytes") return `<span class="bytes-value">[${(cell.value as number[]).length} bytes]</span>`;
-    if (cell.type === "Array") return `<span class="array-value">${escapeHtml(JSON.stringify(cell.value))}</span>`;
+    if (cell.type === "Array") {
+      const unwrapped = (cell.value as CellValue[]).map(unwrapCellValue);
+      return `<span class="array-value">${escapeHtml(JSON.stringify(unwrapped))}</span>`;
+    }
     return escapeHtml(String(cell.value));
   }
 
@@ -142,9 +153,9 @@ export function ResultTable(props: Props) {
     if (!path) return;
     try {
       const rows = await api.exportToCsv(props.connectionId, props.currentQuery, path);
-      alert(`Exported ${rows} rows to CSV`);
+      showAlert(`Exported ${rows} rows to CSV`, "success");
     } catch (e: any) {
-      alert(`Export failed: ${e.message || e}`);
+      showAlert(`Export failed: ${e.message || e}`, "error");
     }
   }
 
@@ -157,9 +168,9 @@ export function ResultTable(props: Props) {
     if (!path) return;
     try {
       const rows = await api.exportToJson(props.connectionId, props.currentQuery, path);
-      alert(`Exported ${rows} rows to JSON`);
+      showAlert(`Exported ${rows} rows to JSON`, "success");
     } catch (e: any) {
-      alert(`Export failed: ${e.message || e}`);
+      showAlert(`Export failed: ${e.message || e}`, "error");
     }
   }
 

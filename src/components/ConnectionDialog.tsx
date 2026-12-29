@@ -1,9 +1,11 @@
 // Connection dialog — two-column form for creating, editing, and deleting database connections.
+// Adapts visible fields based on the selected database type.
 
-import { createSignal } from "solid-js";
+import { createSignal, createMemo, Show, For } from "solid-js";
 import * as api from "../api";
 import type { ConnectionProfile, DatabaseType } from "../types";
 import { DB_TYPE_INFO } from "../types";
+import { showAlert } from "./AlertDialog";
 
 interface Props {
   onClose: () => void;
@@ -14,11 +16,14 @@ interface Props {
 
 export function ConnectionDialog(props: Props) {
   const editing = props.editProfile;
+  const initType = editing?.db_type || "postgresql";
+  const initInfo = DB_TYPE_INFO[initType];
+
   const [name, setName] = createSignal(editing?.name || "");
-  const [dbType, setDbType] = createSignal<DatabaseType>(editing?.db_type || "postgresql");
+  const [dbType, setDbType] = createSignal<DatabaseType>(initType);
   const [host, setHost] = createSignal(editing?.host || "localhost");
-  const [port, setPort] = createSignal(editing?.port || DB_TYPE_INFO[editing?.db_type || "postgresql"]?.defaultPort || 5432);
-  const [username, setUsername] = createSignal(editing?.username || "postgres");
+  const [port, setPort] = createSignal(editing?.port || initInfo?.defaultPort || 5432);
+  const [username, setUsername] = createSignal(editing?.username || initInfo?.defaultUser || "");
   const [password, setPassword] = createSignal("");
   const [database, setDatabase] = createSignal(editing?.database || "");
   const [useTls, setUseTls] = createSignal(editing?.use_tls || false);
@@ -27,14 +32,65 @@ export function ConnectionDialog(props: Props) {
   const [saving, setSaving] = createSignal(false);
   const [deleting, setDeleting] = createSignal(false);
 
+  const [connString, setConnString] = createSignal("");
+
+  const info = createMemo(() => DB_TYPE_INFO[dbType()] || DB_TYPE_INFO.postgresql);
+  const fields = createMemo(() => info().fields || {});
+
+  // Parse a connection string URL and populate form fields
+  function parseConnectionString(raw: string) {
+    const s = raw.trim().replace(/^psql\s+/, "").replace(/^['"]|['"]$/g, "");
+    let url: URL;
+    try {
+      // Handle schemes like postgresql://, postgres://, mongodb+srv://
+      url = new URL(s.replace(/^postgres:/, "postgresql:"));
+    } catch {
+      return; // Not a valid URL, ignore
+    }
+
+    const schemeMap: Record<string, DatabaseType> = {
+      postgresql: "postgresql", postgres: "postgresql",
+      mysql: "mysql", mongodb: "mongodb", "mongodb+srv": "mongodb",
+      redis: "redis", rediss: "redis",
+      neo4j: "neo4j", "neo4j+s": "neo4j", bolt: "neo4j",
+      cassandra: "cassandra", clickhouse: "clickhouse",
+      elasticsearch: "elasticsearch", http: "elasticsearch", https: "elasticsearch",
+      influxdb: "influxdb",
+    };
+    const scheme = s.split("://")[0].toLowerCase();
+    const detectedType = schemeMap[scheme];
+    if (detectedType) onDbTypeChange(detectedType);
+
+    if (url.hostname) setHost(url.hostname);
+    if (url.port) setPort(Number(url.port));
+    if (url.username) setUsername(decodeURIComponent(url.username));
+    if (url.password) setPassword(decodeURIComponent(url.password));
+    const dbPath = url.pathname.replace(/^\//, "");
+    if (dbPath) setDatabase(dbPath);
+
+    const params = url.searchParams;
+    if (params.get("sslmode") === "require" || params.get("ssl") === "true" || scheme === "rediss" || scheme === "neo4j+s") {
+      setUseTls(true);
+    }
+
+    // Auto-fill name from host if empty
+    if (!name()) setName(url.hostname.split(".")[0] || "");
+  }
+
+  // Field visibility helpers — default true unless explicitly false
+  const showHost = createMemo(() => fields().host !== false);
+  const showPort = createMemo(() => fields().port !== false);
+  const showUsername = createMemo(() => fields().username !== false);
+  const showPassword = createMemo(() => fields().password !== false);
+  const showDatabase = createMemo(() => fields().database !== false);
+
   function onDbTypeChange(type: DatabaseType) {
     setDbType(type);
-    const info = DB_TYPE_INFO[type];
-    if (info?.defaultPort) setPort(info.defaultPort);
-    if (type === "sqlite") {
-      setHost("");
-      setPort(0);
-    }
+    const newInfo = DB_TYPE_INFO[type];
+    if (newInfo?.defaultPort) setPort(newInfo.defaultPort);
+    else setPort(0);
+    if (newInfo?.defaultUser) setUsername(newInfo.defaultUser);
+    if (newInfo?.fields?.host === false) setHost("");
   }
 
   async function testConn() {
@@ -52,16 +108,16 @@ export function ConnectionDialog(props: Props) {
         read_only: false,
       });
       await api.disconnectDatabase(connId);
-      alert("Connection successful!");
+      showAlert("Connection successful!", "success");
     } catch (e: any) {
-      alert(`Connection failed: ${e.message || e}`);
+      showAlert(`Connection failed: ${e.message || e}`, "error");
     } finally {
       setTesting(false);
     }
   }
 
   async function saveAndConnect() {
-    if (!name()) { alert("Name required"); return; }
+    if (!name()) { showAlert("Connection name is required.", "error"); return; }
     setSaving(true);
     try {
       const profileId = await api.saveConnectionProfile({
@@ -92,7 +148,7 @@ export function ConnectionDialog(props: Props) {
 
       props.onConnect(connId);
     } catch (e: any) {
-      alert(`Error: ${e.message || e}`);
+      showAlert(e.message || String(e), "error");
     } finally {
       setSaving(false);
     }
@@ -107,7 +163,7 @@ export function ConnectionDialog(props: Props) {
       props.onDeleted?.();
       props.onClose();
     } catch (e: any) {
-      alert(`Delete failed: ${e.message || e}`);
+      showAlert(`Delete failed: ${e.message || e}`, "error");
     } finally {
       setDeleting(false);
     }
@@ -117,6 +173,33 @@ export function ConnectionDialog(props: Props) {
     <div class="modal-overlay" onClick={(e) => { if (e.target === e.currentTarget) props.onClose(); }}>
       <div class="modal modal-wide">
         <h3>{editing ? "Edit Connection" : "New Connection"}</h3>
+
+        {/* Connection string paste */}
+        <Show when={!editing}>
+          <div class="form-row">
+            <label class="form-full">
+              Paste Connection String
+              <input
+                type="text"
+                value={connString()}
+                onInput={(e) => setConnString(e.currentTarget.value)}
+                onPaste={(e) => {
+                  // Use pasted text directly for immediate parsing
+                  const text = e.clipboardData?.getData("text") || "";
+                  if (text) {
+                    e.preventDefault();
+                    setConnString(text);
+                    parseConnectionString(text);
+                  }
+                }}
+                onChange={(e) => parseConnectionString(e.currentTarget.value)}
+                placeholder="postgresql://user:pass@host:5432/dbname?sslmode=require"
+              />
+            </label>
+          </div>
+        </Show>
+
+        {/* Row 1: Name + Type */}
         <div class="form-row">
           <label>
             Connection Name
@@ -125,50 +208,78 @@ export function ConnectionDialog(props: Props) {
           <label>
             Database Type
             <select value={dbType()} onChange={(e) => onDbTypeChange(e.currentTarget.value as DatabaseType)}>
-              <option value="postgresql">PostgreSQL</option>
-              <option value="mysql">MySQL</option>
-              <option value="sqlite">SQLite</option>
+              <For each={Object.entries(DB_TYPE_INFO)}>
+                {([key, info]) => (
+                  <option value={key}>{info.label} ({info.category})</option>
+                )}
+              </For>
             </select>
           </label>
         </div>
-        <div class="form-row">
-          <label>
-            Host
-            <input type="text" value={host()} onInput={(e) => setHost(e.currentTarget.value)} placeholder={dbType() === "sqlite" ? "N/A" : "localhost"} disabled={dbType() === "sqlite"} />
-          </label>
-          <label>
-            Port
-            <input type="number" value={port()} onInput={(e) => setPort(Number(e.currentTarget.value))} disabled={dbType() === "sqlite"} />
-          </label>
-        </div>
-        <div class="form-row">
-          <label>
-            Username
-            <input type="text" value={username()} onInput={(e) => setUsername(e.currentTarget.value)} />
-          </label>
-          <label>
-            Password
-            <input type="password" value={password()} onInput={(e) => setPassword(e.currentTarget.value)} placeholder={editing ? "(unchanged if empty)" : ""} />
-          </label>
-        </div>
-        <div class="form-row">
-          <label class="form-full">
-            Database {dbType() === "sqlite" ? "(file path)" : ""}
-            <input type="text" value={database()} onInput={(e) => setDatabase(e.currentTarget.value)} placeholder={dbType() === "sqlite" ? "/path/to/db.sqlite" : "mydb"} />
-          </label>
-        </div>
+
+        {/* Row 2: Host + Port (conditional) */}
+        <Show when={showHost() || showPort()}>
+          <div class="form-row">
+            <Show when={showHost()}>
+              <label>
+                Host
+                <input type="text" value={host()} onInput={(e) => setHost(e.currentTarget.value)} placeholder="localhost" />
+              </label>
+            </Show>
+            <Show when={showPort()}>
+              <label>
+                Port
+                <input type="number" value={port()} onInput={(e) => setPort(Number(e.currentTarget.value))} />
+              </label>
+            </Show>
+          </div>
+        </Show>
+
+        {/* Row 3: Username + Password (conditional) */}
+        <Show when={showUsername() || showPassword()}>
+          <div class="form-row">
+            <Show when={showUsername()}>
+              <label>
+                Username
+                <input type="text" value={username()} onInput={(e) => setUsername(e.currentTarget.value)} placeholder={fields().usernamePlaceholder || ""} />
+              </label>
+            </Show>
+            <Show when={showPassword()}>
+              <label>
+                {fields().passwordLabel || "Password"}
+                <input type="password" value={password()} onInput={(e) => setPassword(e.currentTarget.value)} placeholder={editing ? "(unchanged if empty)" : (fields().passwordPlaceholder || "")} />
+              </label>
+            </Show>
+          </div>
+        </Show>
+
+        {/* Row 4: Database / File Path / Keyspace / Org (conditional) */}
+        <Show when={showDatabase()}>
+          <div class="form-row">
+            <label class="form-full">
+              {fields().databaseLabel || "Database"}
+              <input type="text" value={database()} onInput={(e) => setDatabase(e.currentTarget.value)} placeholder={fields().databasePlaceholder || "mydb"} />
+            </label>
+          </div>
+        </Show>
+
+        {/* Row 5: Options */}
         <div class="form-row">
           <div class="checkbox-group">
-            <label>
-              <input type="checkbox" checked={useTls()} onChange={(e) => setUseTls(e.currentTarget.checked)} />
-              Use TLS
-            </label>
+            <Show when={showHost()}>
+              <label>
+                <input type="checkbox" checked={useTls()} onChange={(e) => setUseTls(e.currentTarget.checked)} />
+                Use TLS
+              </label>
+            </Show>
             <label>
               <input type="checkbox" checked={readOnly()} onChange={(e) => setReadOnly(e.currentTarget.checked)} />
               Read Only
             </label>
           </div>
         </div>
+
+        {/* Actions */}
         <div class="modal-actions">
           {editing && (
             <button class="btn-danger" onClick={deleteProfile} disabled={deleting()}>
@@ -181,9 +292,10 @@ export function ConnectionDialog(props: Props) {
             {testing() ? "Testing..." : "Test Connection"}
           </button>
           <button class="btn-primary" onClick={saveAndConnect} disabled={saving()}>
-            {saving() ? "Saving..." : editing ? "Save & Connect" : "Save & Connect"}
+            {saving() ? "Saving..." : "Save & Connect"}
           </button>
         </div>
+
       </div>
     </div>
   );

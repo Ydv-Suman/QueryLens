@@ -10,6 +10,7 @@ import { SavedQueries } from "./components/SavedQueries";
 import * as api from "./api";
 import type { ConnectionProfile } from "./types";
 import { refreshProfiles } from "./components/HomePage";
+import { AlertDialog } from "./components/AlertDialog";
 
 export default function App() {
   const [activeConnectionId, setActiveConnectionId] = createSignal<string | null>(null);
@@ -127,6 +128,8 @@ export default function App() {
           editProfile={editingProfile()}
         />
       </Show>
+
+      <AlertDialog />
     </>
   );
 }

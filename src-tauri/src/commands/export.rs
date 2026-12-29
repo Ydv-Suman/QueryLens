@@ -9,7 +9,7 @@ use std::io::Write;
 use crate::db::adapter::QueryOptions;
 use crate::db::connection::ConnectionManager;
 use crate::db::types::CellValue;
-use crate::error::{AppError, QueryLensError};
+use crate::error::AppError;
 
 fn parse_uuid(s: &str) -> Result<Uuid, AppError> {
     Uuid::parse_str(s).map_err(|e| AppError {
