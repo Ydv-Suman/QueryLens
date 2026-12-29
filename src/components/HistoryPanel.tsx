@@ -1,6 +1,7 @@
 // Query history panel — shows recent query executions with timing and status.
 
 import { createResource, For, Show } from "solid-js";
+import { confirm } from "@tauri-apps/plugin-dialog";
 import * as api from "../api";
 import type { QueryHistoryEntry } from "../types";
 
@@ -19,7 +20,8 @@ export function HistoryPanel(props: Props) {
   );
 
   async function clearAll() {
-    if (!confirm("Clear all query history?")) return;
+    const yes = await confirm("Clear all query history?", { title: "QueryLens", kind: "warning" });
+    if (!yes) return;
     await api.clearQueryHistory();
     refetch();
   }

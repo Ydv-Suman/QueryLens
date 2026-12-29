@@ -11,10 +11,13 @@
 <p align="center">
   <a href="#features">Features</a> &bull;
   <a href="#supported-databases">Databases</a> &bull;
-  <a href="#installation">Install</a> &bull;
+  <a href="#download">Download</a> &bull;
   <a href="#development">Development</a> &bull;
-  <a href="#architecture">Architecture</a> &bull;
-  <a href="#license">License</a>
+  <a href="#architecture">Architecture</a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/Ydv-Suman/QueryLens/releases/latest"><strong>⬇ Download Latest Release</strong></a>
 </p>
 
 ---
@@ -49,9 +52,19 @@
 
 > Works with managed services too — Neon, PlanetScale, MongoDB Atlas, Amazon RDS, etc.
 
-## Installation
+## Download
 
-### From Source
+Grab the latest release for your platform:
+
+| Platform | Download |
+|----------|----------|
+| **macOS (Apple Silicon)** | [QueryLens.dmg](https://github.com/Ydv-Suman/QueryLens/releases/latest/download/QueryLens_0.1.0_aarch64.dmg) |
+| **Windows** | Coming soon |
+| **Linux** | Coming soon |
+
+Or browse all releases: [Releases](https://github.com/Ydv-Suman/QueryLens/releases)
+
+## Build from Source
 
 ```bash
 git clone https://github.com/Ydv-Suman/QueryLens.git
@@ -153,6 +166,3 @@ Contributions welcome! Please open an issue first to discuss what you'd like to 
 4. Push to the branch
 5. Open a Pull Request
 
-## License
-
-[MIT](LICENSE) — free to use, modify, and distribute.

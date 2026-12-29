@@ -1,6 +1,8 @@
 // Root application component — home page or workspace based on connection state.
 
-import { createSignal, createResource, Show } from "solid-js";
+import { createSignal, createResource, Show, onMount } from "solid-js";
+import { check } from "@tauri-apps/plugin-updater";
+import { relaunch } from "@tauri-apps/plugin-process";
 import { HomePage } from "./components/HomePage";
 import { ConnectionDialog } from "./components/ConnectionDialog";
 import { QueryTabs } from "./components/QueryTabs";
@@ -21,6 +23,33 @@ export default function App() {
   const [sidebarWidth, setSidebarWidth] = createSignal(260);
   const [sidebarDragging, setSidebarDragging] = createSignal(false);
   const [connections, { refetch: refetchConnections }] = createResource(() => api.listConnections(), { initialValue: [] });
+  const [updateAvailable, setUpdateAvailable] = createSignal<{ version: string; body?: string } | null>(null);
+  const [updating, setUpdating] = createSignal(false);
+
+  // Check for updates in background — does not block startup
+  onMount(() => {
+    check({ timeout: 10000 }).then(async (update) => {
+      if (update) {
+        setUpdateAvailable({ version: update.version, body: update.body });
+      }
+    }).catch(() => {
+      // Silently ignore — no network, no endpoint, etc.
+    });
+  });
+
+  async function installUpdate() {
+    setUpdating(true);
+    try {
+      const update = await check();
+      if (update) {
+        await update.downloadAndInstall();
+        await relaunch();
+      }
+    } catch (e) {
+      setUpdating(false);
+      console.error("Update failed:", e);
+    }
+  }
 
   function selectQuery(query: string) {
     setPendingQuery(query);
@@ -79,6 +108,15 @@ export default function App() {
 
   return (
     <>
+      <Show when={updateAvailable()}>
+        <div class="update-banner">
+          <span>QueryLens {updateAvailable()!.version} is available.</span>
+          <button class="update-btn" onClick={installUpdate} disabled={updating()}>
+            {updating() ? "Updating..." : "Update Now"}
+          </button>
+          <button class="update-dismiss" onClick={() => setUpdateAvailable(null)}>&times;</button>
+        </div>
+      </Show>
       <Show when={!activeConnectionId()}>
         <HomePage
           onSelectConnection={enterWorkspace}
