@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="https://github.com/Ydv-Suman/QueryLens/releases/latest">
-    <img src="https://img.shields.io/badge/Download-v0.1.0-ff6b2b?style=for-the-badge" alt="Download v0.1.0" />
+    <img src="https://img.shields.io/github/v/release/Ydv-Suman/QueryLens?style=for-the-badge&label=Download&color=ff6b2b" alt="Download" />
   </a>
 </p>
 
