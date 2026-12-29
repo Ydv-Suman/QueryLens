@@ -9,6 +9,7 @@ import { ResultTable } from "./components/ResultTable";
 import { StructureTree } from "./components/StructureTree";
 import { HistoryPanel } from "./components/HistoryPanel";
 import { SavedQueries } from "./components/SavedQueries";
+import { StatusBar } from "./components/StatusBar";
 import * as api from "./api";
 import type { QueryResult } from "./types";
 
@@ -89,6 +90,7 @@ export default function App() {
             onQueryConsumed={() => setPendingQuery(null)}
           />
           <ResultTable result={queryResult()} error={queryError()} />
+          <StatusBar connectionId={activeConnectionId()} connections={connections() || []} />
         </main>
       </Show>
 
