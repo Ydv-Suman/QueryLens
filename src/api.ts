@@ -127,6 +127,16 @@ export async function deleteSavedQuery(id: string): Promise<void> {
   return invoke("delete_saved_query", { id });
 }
 
+// --- Structure ---
+
+export async function getTableColumns(
+  connectionId: string,
+  table: string,
+  schema?: string
+): Promise<StructureNode[]> {
+  return invoke("get_table_columns", { connectionId, table, schema });
+}
+
 // --- Export ---
 
 export async function exportToCsv(

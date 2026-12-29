@@ -6,3 +6,4 @@ pub mod queries;
 pub mod profiles;
 pub mod history;
 pub mod export;
+pub mod structure;

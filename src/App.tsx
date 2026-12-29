@@ -75,7 +75,7 @@ export default function App() {
             <button class={`sidebar-tab ${activeTab() === "history" ? "active" : ""}`} onClick={() => setActiveTab("history")}>History</button>
           </div>
           <div class="sidebar-tab-content">
-            {activeTab() === "tree" && <StructureTree connectionId={activeConnectionId()} />}
+            {activeTab() === "tree" && <StructureTree connectionId={activeConnectionId()} onGenerateQuery={selectQuery} />}
             {activeTab() === "history" && <HistoryPanel visible={true} onSelectQuery={selectQuery} />}
             {activeTab() === "saved" && <SavedQueries visible={true} connectionId={activeConnectionId()} onSelectQuery={selectQuery} />}
           </div>
