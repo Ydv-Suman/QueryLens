@@ -24,12 +24,11 @@ class TerminalRelease(unittest.TestCase):
         self.assertTrue(body.endswith("## What's New\n\nChanges"))
         self.assertEqual(body.count("## Terminal"), 1)
         self.assertIn("--tag v1.1.0 querylens-tui", body)
-        self.assertIn("| Terminal command |", body)
-        self.assertIn("*(pending)*", body)
-        ready = tr.notes(self.tag, body, self.assets, packages_ready=True)
-        self.assertNotIn("*(pending)*", ready)
-        self.assertIn("brew install Ydv-Suman/tap/querylens", ready)
-        self.assertIn("scoop install querylens/querylens", ready)
+        self.assertTrue(body.startswith("| Platform | Download | Size |\n"))
+        self.assertEqual(body.count("cargo install --locked"), 1)
+        self.assertIn("querylens-tui\nquerylens\n```", body)
+        self.assertNotIn("brew install", body)
+        self.assertNotIn("scoop install", body)
 
     def test_new_release_and_manifests(self):
         self.assets["QueryLens_1.1.0_x64.dmg"] = {"size": 12300000}

@@ -70,19 +70,6 @@ cargo install --locked --git https://github.com/Ydv-Suman/QueryLens.git --tag v1
 querylens
 ```
 
-For releases published to the QueryLens package repository, use Homebrew on macOS or Linux
-
-```sh
-brew install Ydv-Suman/tap/querylens
-```
-
-On Windows x64, add the Scoop bucket once and install the terminal client
-
-```powershell
-scoop bucket add querylens https://github.com/Ydv-Suman/homebrew-tap
-scoop install querylens/querylens
-```
-
 The [release workflow](.github/RELEASING.md) also produces standalone archives and SHA-256 checksums.
 
 ## Build from Source

@@ -43,15 +43,12 @@ def downloads(tag, assets):
     return files
 
 
-def notes(tag, body, assets, packages_ready=False):
+def notes(tag, body, assets):
     base = f"{HOME}/releases/download/{tag}/"
     rows = [
-        "| Platform | Download | Size | Terminal command |",
-        "| --- | --- | ---: | --- |",
+        "| Platform | Download | Size |",
+        "| --- | --- | ---: |",
     ]
-    brew = "`brew install Ydv-Suman/tap/querylens`"
-    scoop = ("`scoop bucket add querylens https://github.com/Ydv-Suman/homebrew-tap`"
-             "<br>`scoop install querylens/querylens`")
     clients = {archive(tag, target): label for target, label in TARGETS.items()}
     order = (".dmg", ".exe", ".msi", ".deb", ".rpm", ".AppImage", ".app.tar.gz")
     desktop = {
@@ -73,10 +70,7 @@ def notes(tag, body, assets, packages_ready=False):
             continue
         downloads.append((rank, platform, name, asset["size"]))
     for _, platform, name, size in sorted(downloads):
-        command = scoop if platform.startswith("Windows") else brew
-        if not packages_ready:
-            command += " *(pending)*"
-        rows.append(f"| {platform} | [{name}]({base}{name}) | {size/1e6:.2f} MB | {command} |")
+        rows.append(f"| {platform} | [{name}]({base}{name}) | {size/1e6:.2f} MB |")
 
     terminal = f"""## Terminal
 
@@ -110,8 +104,7 @@ def upload(tag, directory):
     elif assets[CHECKSUMS]["digest"] != "sha256:" + hashlib.sha256(sums.read_bytes()).hexdigest():
         raise ValueError("Existing release checksum file differs")
     body = current["body"]
-    ready = "brew install Ydv-Suman/tap/querylens" in body and "*(pending)*" not in body
-    gh("edit", tag, "--title", tag, "--notes", notes(tag, body, assets, ready))
+    gh("edit", tag, "--title", tag, "--notes", notes(tag, body, assets))
 
 
 def manifests(tag, files, root):
@@ -158,7 +151,6 @@ if __name__ == "__main__":
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--upload", type=Path)
     mode.add_argument("--tap", type=Path)
-    mode.add_argument("--packages-published", action="store_true")
     args = parser.parse_args()
     if not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", args.tag):
         parser.error("Expected vMAJOR.MINOR.PATCH")
@@ -170,7 +162,4 @@ if __name__ == "__main__":
             parser.error("Only published stable releases can update the tap")
         assets = {a["name"]: a for a in data["assets"]}
         files = downloads(args.tag, assets)
-        if args.packages_published:
-            gh("edit", args.tag, "--notes", notes(args.tag, data["body"], assets, True))
-        else:
-            manifests(args.tag, files, args.tap)
+        manifests(args.tag, files, args.tap)
