@@ -6,7 +6,7 @@ authors = ["Suman Yadav"]
 edition = "2024"
 
 [[bin]]
-name = "QueryLens"
+name = "QueryLensDesktop"
 path = "src/main.rs"
 
 [lib]

@@ -19,6 +19,7 @@ export default function App() {
   const [activeTab, setActiveTab] = createSignal<"tree" | "history" | "saved">("tree");
   const [pendingQuery, setPendingQuery] = createSignal<string | null>(null);
   const [showDialog, setShowDialog] = createSignal(false);
+  const [connectionError, setConnectionError] = createSignal("");
   const [editingProfile, setEditingProfile] = createSignal<ConnectionProfile | null>(null);
   const [sidebarWidth, setSidebarWidth] = createSignal(260);
   const [sidebarDragging, setSidebarDragging] = createSignal(false);
@@ -67,7 +68,8 @@ export default function App() {
     enterWorkspace(connId);
   }
 
-  function openEditDialog(profile: ConnectionProfile) {
+  function openEditDialog(profile: ConnectionProfile, error = "") {
+    setConnectionError(error);
     setEditingProfile(profile);
     setShowDialog(true);
   }
@@ -165,6 +167,7 @@ export default function App() {
           onConnect={handleDialogConnect}
           onDeleted={handleProfileDeleted}
           editProfile={editingProfile()}
+          initialError={editingProfile() ? connectionError() : ""}
         />
       </Show>
 

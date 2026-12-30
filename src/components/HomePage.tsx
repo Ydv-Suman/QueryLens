@@ -4,7 +4,6 @@ import { createSignal, createResource, For, Show } from "solid-js";
 import * as api from "../api";
 import type { ConnectionProfile, ConnectionInfo } from "../types";
 import { DB_TYPE_INFO } from "../types";
-import { showAlert } from "./AlertDialog";
 import { DbIcon } from "./DbIcon";
 
 // Global refresh trigger for profiles list
@@ -14,7 +13,7 @@ export function refreshProfiles() { setProfilesVersion((v) => v + 1); }
 interface Props {
   onSelectConnection: (connectionId: string) => void;
   onShowDialog: () => void;
-  onEditProfile?: (profile: ConnectionProfile) => void;
+  onEditProfile: (profile: ConnectionProfile, error?: string) => void;
   activeConnections: ConnectionInfo[];
 }
 
@@ -24,7 +23,9 @@ export function HomePage(props: Props) {
     () => api.getConnectionProfiles()
   );
 
+  const [connecting, setConnecting] = createSignal(false);
   async function connectAndSelect(profile: ConnectionProfile) {
+    if (connecting()) return;
     const existing = props.activeConnections.find(
       (c) => c.name === profile.name && c.db_type === profile.db_type
     );
@@ -33,6 +34,7 @@ export function HomePage(props: Props) {
       return;
     }
 
+    setConnecting(true);
     try {
       const connId = await api.connectDatabase({
         name: profile.name,
@@ -47,7 +49,9 @@ export function HomePage(props: Props) {
       });
       props.onSelectConnection(connId);
     } catch (e: any) {
-      showAlert(`Connection failed: ${e.message || e}`, "error");
+      props.onEditProfile(profile, e.message || String(e));
+    } finally {
+      setConnecting(false);
     }
   }
 
@@ -94,7 +98,7 @@ export function HomePage(props: Props) {
                     {profile && (
                       <button
                         class="home-conn-edit"
-                        onClick={(e) => { e.stopPropagation(); props.onEditProfile?.(profile); }}
+                        onClick={(e) => { e.stopPropagation(); if (!connecting()) props.onEditProfile(profile); }}
                         title="Edit"
                       >✎</button>
                     )}
@@ -111,7 +115,7 @@ export function HomePage(props: Props) {
                 <span class="home-conn-spacer" />
                 <button
                   class="home-conn-edit"
-                  onClick={(e) => { e.stopPropagation(); props.onEditProfile?.(profile); }}
+                  onClick={(e) => { e.stopPropagation(); if (!connecting()) props.onEditProfile(profile); }}
                   title="Edit"
                 >✎</button>
               </div>
@@ -123,7 +127,7 @@ export function HomePage(props: Props) {
         </div>
       </aside>
       <main class="home-main">
-        <button class="home-new-btn" onClick={props.onShowDialog}>
+        <button class="home-new-btn" disabled={connecting()} onClick={props.onShowDialog}>
           <span class="home-new-icon">+</span>
           <span>New Connection</span>
         </button>

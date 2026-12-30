@@ -24,6 +24,7 @@ pub async fn save_connection_profile(
     read_only: bool,
     id: Option<String>,
 ) -> Result<String, AppError> {
+    let id_is_edit = id.is_some();
     let profile_id = match id {
         Some(existing) => Uuid::parse_str(&existing).map_err(|e| AppError {
             code: "INVALID_ID".into(),
@@ -32,6 +33,9 @@ pub async fn save_connection_profile(
         None => Uuid::new_v4(),
     };
 
+    let existing = if id_is_edit {
+        app_state.get_profiles().await.map_err(AppError::from)?.into_iter().find(|p| p.id == profile_id)
+    } else { None };
     let now = chrono::Utc::now().to_rfc3339();
 
     let profile = ConnectionProfile {
@@ -44,20 +48,13 @@ pub async fn save_connection_profile(
         database,
         use_tls,
         read_only,
-        timeout_ms: 10_000,
-        options: std::collections::HashMap::new(),
-        created_at: now.clone(),
+        timeout_ms: existing.as_ref().map_or(10_000, |p| p.timeout_ms),
+        options: existing.as_ref().map(|p| p.options.clone()).unwrap_or_default(),
+        created_at: existing.map_or_else(|| now.clone(), |p| p.created_at),
         updated_at: now,
     };
 
-    app_state.save_profile(&profile).await.map_err(AppError::from)?;
-
-    // Store password in OS keychain if provided
-    if let Some(pw) = password {
-        if !pw.is_empty() {
-            keychain::store_password(&profile_id, &pw).map_err(AppError::from)?;
-        }
-    }
+    app_state.save_profile_with_password(&profile, password.as_deref()).await.map_err(AppError::from)?;
 
     Ok(profile_id.to_string())
 }

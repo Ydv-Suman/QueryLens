@@ -8,6 +8,7 @@ use querylens_core::db::connection::{ConnectionInfo, ConnectionManager};
 use querylens_core::db::adapter::ConnectionConfig;
 use querylens_core::db::types::DatabaseType;
 use querylens_core::error::AppError;
+use querylens_core::state::app_state::AppState;
 use querylens_core::state::keychain;
 
 fn parse_uuid(s: &str) -> Result<Uuid, AppError> {
@@ -20,6 +21,7 @@ fn parse_uuid(s: &str) -> Result<Uuid, AppError> {
 #[tauri::command]
 pub async fn connect_database(
     manager: State<'_, Arc<ConnectionManager>>,
+    app_state: State<'_, Arc<AppState>>,
     name: String,
     db_type: DatabaseType,
     host: Option<String>,
@@ -31,19 +33,21 @@ pub async fn connect_database(
     read_only: bool,
     profile_id: Option<String>,
 ) -> Result<String, AppError> {
-    let resolved_password = match (&password, &profile_id) {
-        (None, Some(pid)) | (Some(_), Some(pid)) if password.as_deref().unwrap_or("").is_empty() => {
-            let uid = parse_uuid(pid)?;
-            match keychain::get_password(&uid) {
-                Ok(pw) => pw,
-                Err(e) => {
-                    log::warn!("Keychain lookup failed for profile {}: {}", pid, e);
-                    None
-                }
-            }
+    let profile = if let Some(pid) = profile_id {
+        let id = parse_uuid(&pid)?;
+        let profiles = app_state.get_profiles().await.map_err(AppError::from)?;
+        Some(profiles.into_iter().find(|p| p.id == id).ok_or_else(|| AppError {
+            code: "INVALID_ID".into(),
+            message: "Saved connection no longer exists.".into(),
+        })?)
+    } else {
+        None
+    };
+    let resolved_password = match (password.filter(|p| !p.is_empty()), &profile) {
+        (None, Some(saved)) if db_type != DatabaseType::Sqlite => {
+            keychain::get_password(&saved.id).map_err(AppError::from)?
         }
-        (Some(pw), _) => Some(pw.clone()),
-        _ => None,
+        (password, _) => password,
     };
 
     let config = ConnectionConfig {
@@ -54,8 +58,8 @@ pub async fn connect_database(
         database,
         use_tls,
         read_only,
-        timeout_ms: 10_000,
-        options: std::collections::HashMap::new(),
+        timeout_ms: profile.as_ref().map_or(10_000, |p| p.timeout_ms),
+        options: profile.map(|p| p.options).unwrap_or_default(),
     };
 
     let id = manager.connect(name, db_type, config).await.map_err(AppError::from)?;

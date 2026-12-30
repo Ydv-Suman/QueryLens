@@ -95,14 +95,25 @@ impl AppState {
     // --- Connection Profiles ---
 
     pub async fn save_profile(&self, profile: &ConnectionProfile) -> Result<()> {
+        self.save_profile_with_password(profile, None).await
+    }
+
+    pub async fn save_profile_with_password(&self, profile: &ConnectionProfile, password: Option<&str>) -> Result<()> {
+        let mut tx = self.pool.begin().await?;
+
         let options_json = serde_json::to_string(&profile.options)?;
         let db_type_json = serde_json::to_string(&profile.db_type)?;
         let port = profile.port.map(|p| p as i64);
 
         sqlx::query(
-            "INSERT OR REPLACE INTO connection_profiles
+            "INSERT INTO connection_profiles
              (id, name, db_type, host, port, username, database_name, use_tls, read_only, timeout_ms, options, created_at, updated_at)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)"
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+             ON CONFLICT(id) DO UPDATE SET
+               name=excluded.name, db_type=excluded.db_type, host=excluded.host, port=excluded.port,
+               username=excluded.username, database_name=excluded.database_name, use_tls=excluded.use_tls,
+               read_only=excluded.read_only, timeout_ms=excluded.timeout_ms, options=excluded.options,
+               updated_at=excluded.updated_at"
         )
         .bind(profile.id.to_string())
         .bind(&profile.name)
@@ -117,10 +128,15 @@ impl AppState {
         .bind(&options_json)
         .bind(&profile.created_at)
         .bind(&profile.updated_at)
-        .execute(&self.pool)
+        .execute(&mut *tx)
         .await
         .map_err(|e| QueryLensError::StateError(e.to_string()))?;
 
+        // Roll back profile edits if the user declines the credential update.
+        if let Some(password) = password.filter(|value| !value.is_empty()) {
+            super::keychain::store_password(&profile.id, password)?;
+        }
+        tx.commit().await?;
         Ok(())
     }
 

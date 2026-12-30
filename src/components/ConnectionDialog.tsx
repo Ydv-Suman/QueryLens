@@ -11,11 +11,14 @@ interface Props {
   onClose: () => void;
   onConnect: (connectionId: string) => void;
   onDeleted?: () => void;
+  initialError?: string;
   editProfile?: ConnectionProfile | null;
 }
 
 export function ConnectionDialog(props: Props) {
   const editing = props.editProfile;
+  const [error, setError] = createSignal(props.initialError || "");
+  const busy = () => testing() || saving() || deleting();
   const initType = editing?.db_type || "postgresql";
   const initInfo = DB_TYPE_INFO[initType];
 
@@ -23,7 +26,7 @@ export function ConnectionDialog(props: Props) {
   const [dbType, setDbType] = createSignal<DatabaseType>(initType);
   const [host, setHost] = createSignal(editing?.host || "localhost");
   const [port, setPort] = createSignal(editing?.port || initInfo?.defaultPort || 5432);
-  const [username, setUsername] = createSignal(editing?.username || initInfo?.defaultUser || "");
+  const [username, setUsername] = createSignal(editing ? editing.username || "" : initInfo?.defaultUser || "");
   const [password, setPassword] = createSignal("");
   const [database, setDatabase] = createSignal(editing?.database || "");
   const [useTls, setUseTls] = createSignal(editing?.use_tls || false);
@@ -93,62 +96,47 @@ export function ConnectionDialog(props: Props) {
     if (newInfo?.fields?.host === false) setHost("");
   }
 
+  function connectionDetails() {
+    return {
+      name: name().trim(),
+      db_type: dbType(),
+      host: host() || undefined,
+      port: port() || undefined,
+      username: username() || undefined,
+      password: password() || undefined,
+      database: database() || undefined,
+      use_tls: useTls(),
+      read_only: readOnly(),
+    };
+  }
+
   async function testConn() {
     setTesting(true);
+    setError("");
     try {
-      const connId = await api.connectDatabase({
-        name: "test",
-        db_type: dbType(),
-        host: host() || undefined,
-        port: port() || undefined,
-        username: username() || undefined,
-        password: password() || undefined,
-        database: database() || undefined,
-        use_tls: useTls(),
-        read_only: false,
-      });
+      const connId = await api.connectDatabase({ ...connectionDetails(), profile_id: editing?.id });
       await api.disconnectDatabase(connId);
       showAlert("Connection successful!", "success");
     } catch (e: any) {
-      showAlert(`Connection failed: ${e.message || e}`, "error");
+      setError(e.message || String(e));
     } finally {
       setTesting(false);
     }
   }
 
   async function saveAndConnect() {
-    if (!name()) { showAlert("Connection name is required.", "error"); return; }
+    const details = connectionDetails();
+    if (!details.name) { setError("Connection name is required."); return; }
     setSaving(true);
+    setError("");
+    let connId: string | undefined;
     try {
-      const profileId = await api.saveConnectionProfile({
-        name: name(),
-        db_type: dbType(),
-        host: host() || undefined,
-        port: port() || undefined,
-        username: username() || undefined,
-        password: password() || undefined,
-        database: database() || undefined,
-        use_tls: useTls(),
-        read_only: readOnly(),
-        id: editing?.id,
-      });
-
-      const connId = await api.connectDatabase({
-        name: name(),
-        db_type: dbType(),
-        host: host() || undefined,
-        port: port() || undefined,
-        username: username() || undefined,
-        password: password() || undefined,
-        database: database() || undefined,
-        use_tls: useTls(),
-        read_only: readOnly(),
-        profile_id: profileId,
-      });
-
+      connId = await api.connectDatabase({ ...details, profile_id: editing?.id });
+      await api.saveConnectionProfile({ ...details, id: editing?.id });
       props.onConnect(connId);
     } catch (e: any) {
-      showAlert(e.message || String(e), "error");
+      if (connId) await api.disconnectDatabase(connId).catch(() => {});
+      setError(e.message || String(e));
     } finally {
       setSaving(false);
     }
@@ -170,9 +158,13 @@ export function ConnectionDialog(props: Props) {
   }
 
   return (
-    <div class="modal-overlay" onClick={(e) => { if (e.target === e.currentTarget) props.onClose(); }}>
+    <div class="modal-overlay" onClick={(e) => { if (!busy() && e.target === e.currentTarget) props.onClose(); }}>
       <div class="modal modal-wide">
         <h3>{editing ? "Edit Connection" : "New Connection"}</h3>
+
+        <Show when={error()}>
+          <div class="dialog-error" role="alert">{error()} Check the connection details and try again.</div>
+        </Show>
 
         {/* Connection string paste */}
         <Show when={!editing}>
@@ -247,7 +239,7 @@ export function ConnectionDialog(props: Props) {
             <Show when={showPassword()}>
               <label>
                 {fields().passwordLabel || "Password"}
-                <input type="password" value={password()} onInput={(e) => setPassword(e.currentTarget.value)} placeholder={editing ? "(unchanged if empty)" : (fields().passwordPlaceholder || "")} />
+                <input type="password" autofocus={!!props.initialError} value={password()} onInput={(e) => setPassword(e.currentTarget.value)} placeholder={editing ? "(unchanged if empty)" : (fields().passwordPlaceholder || "")} />
               </label>
             </Show>
           </div>
@@ -282,16 +274,16 @@ export function ConnectionDialog(props: Props) {
         {/* Actions */}
         <div class="modal-actions">
           {editing && (
-            <button class="btn-danger" onClick={deleteProfile} disabled={deleting()}>
+            <button class="btn-danger" onClick={deleteProfile} disabled={busy()}>
               {deleting() ? "Deleting..." : "Delete"}
             </button>
           )}
           <span class="modal-actions-spacer" />
-          <button class="btn-secondary" onClick={props.onClose}>Cancel</button>
-          <button class="btn-secondary" onClick={testConn} disabled={testing()}>
+          <button class="btn-secondary" onClick={props.onClose} disabled={busy()}>Cancel</button>
+          <button class="btn-secondary" onClick={testConn} disabled={busy()}>
             {testing() ? "Testing..." : "Test Connection"}
           </button>
-          <button class="btn-primary" onClick={saveAndConnect} disabled={saving()}>
+          <button class="btn-primary" onClick={saveAndConnect} disabled={busy()}>
             {saving() ? "Saving..." : "Save & Connect"}
           </button>
         </div>

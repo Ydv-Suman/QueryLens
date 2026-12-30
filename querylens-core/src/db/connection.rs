@@ -42,6 +42,18 @@ impl ConnectionManager {
     ) -> Result<Uuid> {
         let mut adapter = adapters::create_adapter(&db_type)?;
         adapter.connect(&config).await?;
+        // Some adapters defer authentication until the first command.
+        match adapter.test_connection().await {
+            Ok(ConnectionStatus::Connected) => {}
+            status => {
+                let _ = adapter.disconnect().await;
+                return Err(match status {
+                    Err(err) => err,
+                    Ok(ConnectionStatus::Error(message)) => QueryLensError::ConnectionFailed(message),
+                    _ => QueryLensError::ConnectionFailed("Connection test failed".into()),
+                });
+            }
+        }
 
         let id = Uuid::new_v4();
         let conn = ActiveConnection {

@@ -52,7 +52,9 @@ struct FormFields {
 }
 
 const FIELD_COUNT: usize = 7;
-const FIELD_LABELS: &[&str] = &["Type", "Name", "Host", "Port", "User", "Password", "Database"];
+const FIELD_LABELS: &[&str] = &[
+    "Type", "Name", "Host", "Port", "User", "Password", "Database",
+];
 
 impl FormFields {
     fn new() -> Self {
@@ -69,7 +71,10 @@ impl FormFields {
     }
 
     fn from_profile(profile: &ConnectionProfile) -> Self {
-        let db_type_idx = DB_TYPES.iter().position(|t| *t == profile.db_type).unwrap_or(0);
+        let db_type_idx = DB_TYPES
+            .iter()
+            .position(|t| *t == profile.db_type)
+            .unwrap_or(0);
         Self {
             db_type_idx,
             name: profile.name.clone(),
@@ -162,13 +167,17 @@ impl ConnectionsScreen {
             Mode::NewForm | Mode::EditForm(_) => vec![
                 ("Tab", "Next Field"),
                 ("\u{2190}\u{2192}", "Change Type"),
-                ("Enter", "Save"),
+                (
+                    "Enter",
+                    if matches!(self.mode, Mode::EditForm(_)) {
+                        "Save & Connect"
+                    } else {
+                        "Save"
+                    },
+                ),
                 ("Esc", "Cancel"),
             ],
-            Mode::ConfirmDelete(_) => vec![
-                ("y", "Confirm Delete"),
-                ("n/Esc", "Cancel"),
-            ],
+            Mode::ConfirmDelete(_) => vec![("y", "Confirm Delete"), ("n/Esc", "Cancel")],
         };
         render_shortcuts(frame, bar_area, &bindings, status);
     }
@@ -181,49 +190,71 @@ impl ConnectionsScreen {
             return;
         }
 
-        let header = Line::from(vec![
-            Span::styled("  SAVED CONNECTIONS", Style::default().fg(Color::Yellow).add_modifier(Modifier::BOLD)),
-        ]);
+        let header = Line::from(vec![Span::styled(
+            "  SAVED CONNECTIONS",
+            Style::default()
+                .fg(Color::Yellow)
+                .add_modifier(Modifier::BOLD),
+        )]);
 
         // Column header
         let col_header = Line::from(vec![
             Span::styled("    ", Style::default()),
-            Span::styled(format!("{:<20}", "NAME"), Style::default().fg(Color::DarkGray)),
-            Span::styled(format!("{:<16}", "TYPE"), Style::default().fg(Color::DarkGray)),
+            Span::styled(
+                format!("{:<20}", "NAME"),
+                Style::default().fg(Color::DarkGray),
+            ),
+            Span::styled(
+                format!("{:<16}", "TYPE"),
+                Style::default().fg(Color::DarkGray),
+            ),
             Span::styled("HOST", Style::default().fg(Color::DarkGray)),
         ]);
 
-        let items: Vec<ListItem> = self.profiles.iter().enumerate().map(|(i, p)| {
-            let selected = self.list_state.selected() == Some(i);
-            let marker = if selected { "\u{25b6} " } else { "  " };
-            let db_label = db_type_label(&p.db_type);
-            let host = p.host.as_deref().unwrap_or("");
-            let port_str = p.port.map(|p| format!(":{}", p)).unwrap_or_default();
+        let items: Vec<ListItem> = self
+            .profiles
+            .iter()
+            .enumerate()
+            .map(|(i, p)| {
+                let selected = self.list_state.selected() == Some(i);
+                let marker = if selected { "\u{25b6} " } else { "  " };
+                let db_label = db_type_label(&p.db_type);
+                let host = p.host.as_deref().unwrap_or("");
+                let port_str = p.port.map(|p| format!(":{}", p)).unwrap_or_default();
 
-            let (marker_style, name_style, type_style, host_style) = if selected {
-                (
-                    Style::default().fg(Color::Yellow).add_modifier(Modifier::BOLD),
-                    Style::default().fg(Color::White).add_modifier(Modifier::BOLD),
-                    Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD),
-                    Style::default().fg(Color::Gray).add_modifier(Modifier::BOLD),
-                )
-            } else {
-                (
-                    Style::default().fg(Color::DarkGray),
-                    Style::default().fg(Color::White),
-                    Style::default().fg(Color::Cyan),
-                    Style::default().fg(Color::DarkGray),
-                )
-            };
+                let (marker_style, name_style, type_style, host_style) = if selected {
+                    (
+                        Style::default()
+                            .fg(Color::Yellow)
+                            .add_modifier(Modifier::BOLD),
+                        Style::default()
+                            .fg(Color::White)
+                            .add_modifier(Modifier::BOLD),
+                        Style::default()
+                            .fg(Color::Cyan)
+                            .add_modifier(Modifier::BOLD),
+                        Style::default()
+                            .fg(Color::Gray)
+                            .add_modifier(Modifier::BOLD),
+                    )
+                } else {
+                    (
+                        Style::default().fg(Color::DarkGray),
+                        Style::default().fg(Color::White),
+                        Style::default().fg(Color::Cyan),
+                        Style::default().fg(Color::DarkGray),
+                    )
+                };
 
-            let line = Line::from(vec![
-                Span::styled(marker, marker_style),
-                Span::styled(format!("{:<20}", p.name), name_style),
-                Span::styled(format!("{:<16}", db_label), type_style),
-                Span::styled(format!("{}{}", host, port_str), host_style),
-            ]);
-            ListItem::new(line)
-        }).collect();
+                let line = Line::from(vec![
+                    Span::styled(marker, marker_style),
+                    Span::styled(format!("{:<20}", p.name), name_style),
+                    Span::styled(format!("{:<16}", db_label), type_style),
+                    Span::styled(format!("{}{}", host, port_str), host_style),
+                ]);
+                ListItem::new(line)
+            })
+            .collect();
 
         let header_p = Paragraph::new(vec![header, Line::raw(""), col_header]);
         let header_area = Rect { height: 3, ..area };
@@ -235,8 +266,7 @@ impl ConnectionsScreen {
             ..area
         };
 
-        let list = List::new(items)
-            .highlight_style(Style::default().bg(Color::Rgb(40, 40, 60)));
+        let list = List::new(items).highlight_style(Style::default().bg(Color::Rgb(40, 40, 60)));
         frame.render_stateful_widget(list, list_area, &mut self.list_state);
     }
 
@@ -246,8 +276,11 @@ impl ConnectionsScreen {
             Mode::EditForm(_) => "Edit Connection",
             _ => "",
         };
-        let header = Paragraph::new(format!("  {}", title))
-            .style(Style::default().fg(Color::White).add_modifier(Modifier::BOLD));
+        let header = Paragraph::new(format!("  {}", title)).style(
+            Style::default()
+                .fg(Color::White)
+                .add_modifier(Modifier::BOLD),
+        );
         frame.render_widget(header, Rect { height: 2, ..area });
 
         let form_area = Rect {
@@ -261,11 +294,18 @@ impl ConnectionsScreen {
                 break;
             }
             let y = form_area.y + i as u16;
-            let row = Rect { x: form_area.x + 2, y, width: form_area.width.saturating_sub(4), height: 1 };
+            let row = Rect {
+                x: form_area.x + 2,
+                y,
+                width: form_area.width.saturating_sub(4),
+                height: 1,
+            };
 
             let is_active = i == self.form.active_field;
             let label_style = if is_active {
-                Style::default().fg(Color::Yellow).add_modifier(Modifier::BOLD)
+                Style::default()
+                    .fg(Color::Yellow)
+                    .add_modifier(Modifier::BOLD)
             } else {
                 Style::default().fg(Color::DarkGray)
             };
@@ -276,7 +316,10 @@ impl ConnectionsScreen {
                 2 => self.form.host.clone(),
                 3 => self.form.port.clone(),
                 4 => self.form.username.clone(),
-                5 => "*".repeat(self.form.password.len()),
+                5 if self.form.password.is_empty() && matches!(self.mode, Mode::EditForm(_)) => {
+                    "(blank keeps saved password)".into()
+                }
+                5 => "*".repeat(self.form.password.chars().count()),
                 6 => self.form.database.clone(),
                 _ => String::new(),
             };
@@ -290,14 +333,22 @@ impl ConnectionsScreen {
             let line = Line::from(vec![
                 Span::styled(format!("{:<10}", label), label_style),
                 Span::styled(value, val_style),
-                if is_active { Span::styled("_", Style::default().fg(Color::Yellow)) } else { Span::raw("") },
+                if is_active {
+                    Span::styled("_", Style::default().fg(Color::Yellow))
+                } else {
+                    Span::raw("")
+                },
             ]);
             frame.render_widget(Paragraph::new(line), row);
         }
     }
 
     fn render_delete_confirm(&self, frame: &mut Frame, area: Rect, idx: usize) {
-        let name = self.profiles.get(idx).map(|p| p.name.as_str()).unwrap_or("?");
+        let name = self
+            .profiles
+            .get(idx)
+            .map(|p| p.name.as_str())
+            .unwrap_or("?");
         let popup_w = 40u16.min(area.width.saturating_sub(4));
         let popup_h = 5u16;
         let x = area.x + (area.width.saturating_sub(popup_w)) / 2;
@@ -315,6 +366,16 @@ impl ConnectionsScreen {
         let msg = Paragraph::new(format!("Delete '{}'?\n(y)es / (n)o", name))
             .alignment(Alignment::Center);
         frame.render_widget(msg, inner);
+    }
+
+    pub fn edit_profile(&mut self, idx: usize, focus_password: bool) {
+        if let Some(profile) = self.profiles.get(idx) {
+            self.form = FormFields::from_profile(profile);
+            if focus_password {
+                self.form.active_field = 5;
+            }
+            self.mode = Mode::EditForm(idx);
+        }
     }
 
     pub fn handle_key(&mut self, key: KeyEvent) -> ConnectionAction {
@@ -353,10 +414,7 @@ impl ConnectionsScreen {
             }
             KeyCode::Char('e') => {
                 if let Some(idx) = self.list_state.selected() {
-                    if let Some(profile) = self.profiles.get(idx) {
-                        self.form = FormFields::from_profile(profile);
-                        self.mode = Mode::EditForm(idx);
-                    }
+                    self.edit_profile(idx, false);
                 }
                 ConnectionAction::None
             }
@@ -387,6 +445,7 @@ impl ConnectionsScreen {
     fn handle_form_key(&mut self, key: KeyEvent) -> ConnectionAction {
         match key.code {
             KeyCode::Esc => {
+                self.form = FormFields::new();
                 self.mode = Mode::List;
                 ConnectionAction::None
             }
@@ -395,7 +454,11 @@ impl ConnectionsScreen {
                 ConnectionAction::None
             }
             KeyCode::BackTab => {
-                self.form.active_field = if self.form.active_field == 0 { FIELD_COUNT - 1 } else { self.form.active_field - 1 };
+                self.form.active_field = if self.form.active_field == 0 {
+                    FIELD_COUNT - 1
+                } else {
+                    self.form.active_field - 1
+                };
                 ConnectionAction::None
             }
             KeyCode::Left if self.form.active_field == 0 => {
@@ -425,9 +488,7 @@ impl ConnectionsScreen {
                 }
                 ConnectionAction::None
             }
-            KeyCode::Enter => {
-                self.build_and_save_profile()
-            }
+            KeyCode::Enter => self.build_and_save_profile(),
             _ => ConnectionAction::None,
         }
     }
@@ -440,39 +501,28 @@ impl ConnectionsScreen {
         let now = chrono::Utc::now().to_rfc3339();
         let db_type = DB_TYPES[self.form.db_type_idx].clone();
 
-        let (id, created_at) = match &self.mode {
-            Mode::EditForm(idx) => {
-                if let Some(existing) = self.profiles.get(*idx) {
-                    (existing.id, existing.created_at.clone())
-                } else {
-                    (Uuid::new_v4(), now.clone())
-                }
-            }
-            _ => (Uuid::new_v4(), now.clone()),
+        let existing = match self.mode {
+            Mode::EditForm(idx) => self.profiles.get(idx),
+            _ => None,
         };
-
         let profile = ConnectionProfile {
-            id,
+            id: existing.map_or_else(Uuid::new_v4, |p| p.id),
             name: self.form.name.trim().to_string(),
             db_type,
             host: Some(self.form.host.clone()).filter(|s| !s.is_empty()),
             port: self.form.port.parse().ok(),
             username: Some(self.form.username.clone()).filter(|s| !s.is_empty()),
             database: Some(self.form.database.clone()).filter(|s| !s.is_empty()),
-            use_tls: false,
-            read_only: false,
-            timeout_ms: 10_000,
-            options: Default::default(),
-            created_at,
+            use_tls: existing.is_some_and(|p| p.use_tls),
+            read_only: existing.is_some_and(|p| p.read_only),
+            timeout_ms: existing.map_or(10_000, |p| p.timeout_ms),
+            options: existing.map(|p| p.options.clone()).unwrap_or_default(),
+            created_at: existing.map_or_else(|| now.clone(), |p| p.created_at.clone()),
             updated_at: now,
         };
-
-        // Store password in keychain if provided
-        if !self.form.password.is_empty() {
-            let _ = querylens_core::state::keychain::store_password(&profile.id, &self.form.password);
-        }
-
-        ConnectionAction::Save(profile)
+        let password =
+            (!self.form.password.is_empty()).then(|| std::mem::take(&mut self.form.password));
+        ConnectionAction::Save(profile, password)
     }
 
     fn move_selection(&mut self, delta: i32) {
@@ -510,7 +560,10 @@ fn db_type_label(dt: &DatabaseType) -> &'static str {
 
 fn default_port(dt: &DatabaseType) -> String {
     match dt {
-        DatabaseType::Postgresql | DatabaseType::CockroachDb | DatabaseType::TimescaleDb | DatabaseType::PgVector => "5432".into(),
+        DatabaseType::Postgresql
+        | DatabaseType::CockroachDb
+        | DatabaseType::TimescaleDb
+        | DatabaseType::PgVector => "5432".into(),
         DatabaseType::Mysql => "3306".into(),
         DatabaseType::Sqlite => String::new(),
         DatabaseType::SqlServer => "1433".into(),

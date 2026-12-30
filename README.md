@@ -80,11 +80,12 @@ npm install
 npm run tauri build
 ```
 
-The built app will be in `src-tauri/target/release/bundle/`.
+The built app will be in `target/release/bundle/`.
 
 ### Prerequisites
 
 - Rust 1.70+
+- On Linux, install the D-Bus development headers and pkg-config (`sudo apt install libdbus-1-dev pkg-config` on Debian or Ubuntu).
 - Node.js 18+
 - npm
 
@@ -154,6 +155,22 @@ src/                    # Frontend (TypeScript + SolidJS)
     ├── AlertDialog.tsx      # Custom styled alert modals
     └── DbIcon.tsx           # Database brand icons
 ```
+
+## Saved connections
+
+Click a saved connection on the desktop or select it and press **Enter** in the CLI. If the connection fails, the edit form opens with the existing settings. To edit manually, click the pencil or press **e** in the CLI. Enter a replacement database password or leave the field blank to reuse the saved password. Choose **Save & Connect** or press **Enter** in the CLI. Failed connection tests leave the saved profile unchanged.
+
+### Windows and Linux passwords
+
+The desktop app and CLI use Windows Credential Manager on Windows and the Secret Service API on Linux. If you saved a connection with a previous build that used temporary storage, edit it and enter the password once after upgrading.
+
+On Linux, run QueryLens in a user session with D-Bus and an unlocked Secret Service provider such as GNOME Keyring. A headless or SSH session may need a user keyring configured before passwords can be saved. QueryLens does not fall back to a plaintext password file.
+
+To test saving, reopening, updating and deleting a temporary credential, run `cargo test -p querylens-core --test credentials -- --ignored` in a session with an unlocked credential store.
+
+### macOS Keychain
+
+macOS can ask separately for the desktop app and CLI to access a saved password. If you trust the requesting build, choose [Always Allow](https://support.apple.com/en-gb/guide/mac-help/kychn002/26/mac/26) to remember access for that item. Enter your login keychain password only in the macOS prompt. A rebuilt ad hoc signed executable can trigger a new prompt. Use a consistent signing identity across builds for each executable.
 
 ## Security
 
