@@ -1,6 +1,6 @@
 [package]
 name = "querylens-core"
-version = "1.1.0"
+version = "1.1.1"
 description = "Core database logic for QueryLens — shared between desktop and TUI clients"
 authors = ["Suman Yadav"]
 edition = "2024"

@@ -70,7 +70,14 @@ jobs:
           args: --target ${{ matrix.target }}
 
   terminal:
-    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
     uses: ./.github/workflows/terminal.yml
     with:
       tag: ${{ github.ref_name }}
+
+  attach:
+    needs: [build, terminal]
+    uses: ./.github/workflows/attach-terminal.yml
+    with:
+      tag: ${{ github.ref_name }}
+      sha: ${{ github.sha }}

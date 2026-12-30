@@ -63,10 +63,10 @@ Choose your macOS, Windows or Linux installer from the [latest release](https://
 
 ### Terminal
 
-Start the terminal client with `querylens` after installation. To install from the v1.1.0 source with Rust and Cargo, run
+Start the terminal client with `querylens` after installation. To install from the v1.1.1 source with Rust and Cargo, run
 
 ```sh
-cargo install --locked --git https://github.com/Ydv-Suman/QueryLens.git --tag v1.1.0 querylens-tui
+cargo install --locked --git https://github.com/Ydv-Suman/QueryLens.git --tag v1.1.1 querylens-tui
 querylens
 ```
 

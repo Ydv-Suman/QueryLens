@@ -25,12 +25,24 @@ jobs:
         run: |
           tag=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
           python3 scripts/terminal_release.py "$tag" --tap packages
+      - name: Check package repository configuration
+        id: tap
+        env:
+          TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: |
+          if [[ -n "$TOKEN" ]]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Skipping package repository update because HOMEBREW_TAP_TOKEN is unset."
+          fi
       - uses: actions/checkout@v4
+        if: steps.tap.outputs.configured == 'true'
         with:
           repository: Ydv-Suman/homebrew-tap
           token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
           path: tap
       - name: Update both package managers in one commit
+        if: steps.tap.outputs.configured == 'true'
         working-directory: tap
         run: |
           cp -R ../packages/Formula ../packages/bucket .

@@ -1,6 +1,6 @@
 # Terminal releases
 
-Set the version in `querylens-tui/Cargo.toml` to match the desktop release and update the workspace lockfile. Push the matching `vMAJOR.MINOR.PATCH` tag. The Release workflow creates a draft and attaches the desktop installers. Terminal downloads then builds the CLI for macOS Intel and Apple Silicon, Linux x64 and ARM64, and Windows x64.
+Set the version in `querylens-tui/Cargo.toml` to match the desktop release and update the workspace lockfile. Push the matching `vMAJOR.MINOR.PATCH` tag. The Release workflow creates a draft and attaches the desktop installers. In parallel, Terminal downloads builds the CLI for macOS Intel and Apple Silicon, Linux x64 and ARM64, and Windows x64.
 
 Review the draft and downloads before publishing. The release title is the version number. The tables use GitHub asset sizes in decimal MB. Always use a new tag for changed binaries.
 

@@ -3,6 +3,9 @@ name: Terminal downloads
 on:
   workflow_call:
     inputs:
+      build_only:
+        type: boolean
+        default: true
       tag:
         required: true
         type: string
@@ -33,7 +36,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          gh release view "$TAG" --json tagName
+          if [[ "${{ inputs.build_only }}" != true ]]; then gh release view "$TAG" --json tagName; fi
           echo "sha=$(git rev-parse --verify "refs/tags/$TAG^{commit}")" >> "$GITHUB_OUTPUT"
 
   build:
@@ -94,24 +97,11 @@ jobs:
           if-no-files-found: error
 
   attach:
+    if: '!inputs.build_only'
     needs: [prepare, build]
-    runs-on: ubuntu-latest
     permissions:
       contents: write
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: terminal-*
-          merge-multiple: true
-          path: out
-      - name: Attach archives and checksums, then update the download table
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ inputs.tag }}
-          SHA: ${{ needs.prepare.outputs.sha }}
-        run: |
-          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq .sha)" = "$SHA"
-          python3 scripts/terminal_release.py "$TAG" --upload out
+    uses: ./.github/workflows/attach-terminal.yml
+    with:
+      tag: ${{ inputs.tag }}
+      sha: ${{ needs.prepare.outputs.sha }}
