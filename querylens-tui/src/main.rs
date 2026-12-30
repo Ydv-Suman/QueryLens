@@ -39,9 +39,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let backend = CrosstermBackend::new(io::stdout());
     let mut terminal = Terminal::new(backend)?;
 
+    // Use the same data directory as the Tauri desktop app so connections,
+    // saved queries, and history are shared between both clients.
     let data_dir = dirs::data_dir()
         .unwrap_or_else(|| std::path::PathBuf::from("."))
-        .join("querylens");
+        .join("com.sumanyadav.querylens");
     let mut app = App::new(data_dir).await;
 
     loop {

@@ -182,9 +182,11 @@ impl WorkspaceScreen {
         }
         let mut bindings = vec![
             ("Ctrl+R", "Run"),
+            ("Ctrl+S", "Save"),
             ("Ctrl+P/N", "Prev/Next"),
             ("Ctrl+G", "1-9"),
             ("Tab", "Panel"),
+            ("Ctrl+E", "Disconnect"),
         ];
         match self.panel {
             Panel::Left => bindings.extend([("←→", "Tabs"), ("Enter", "Open")]),
@@ -198,7 +200,7 @@ impl WorkspaceScreen {
         } else if let Some(Err(error)) = result {
             error
         } else {
-            "Ctrl+S Save query  Ctrl+E Disconnect"
+            ""
         };
         render_shortcuts(frame, bar, &bindings, message);
     }
@@ -499,12 +501,15 @@ impl WorkspaceScreen {
         } else {
             Style::default().fg(Color::DarkGray)
         };
+        let title = Line::from(vec![
+            Span::styled(" Query ", Style::default().fg(Color::White).add_modifier(Modifier::BOLD)),
+            Span::styled(
+                format!("{}/{} ", self.active_tab + 1, self.tabs.len()),
+                Style::default().fg(Color::Yellow),
+            ),
+        ]);
         let block = Block::default()
-            .title(format!(
-                " Query {}/{} ",
-                self.active_tab + 1,
-                self.tabs.len()
-            ))
+            .title(title)
             .borders(Borders::ALL)
             .border_style(border_style);
         let inner = block.inner(area);
