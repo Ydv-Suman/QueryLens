@@ -4,9 +4,9 @@ use tauri::State;
 use uuid::Uuid;
 use std::sync::Arc;
 
-use crate::db::connection::ConnectionManager;
-use crate::db::types::StructureNode;
-use crate::error::AppError;
+use querylens_core::db::connection::ConnectionManager;
+use querylens_core::db::types::StructureNode;
+use querylens_core::error::AppError;
 
 fn parse_uuid(s: &str) -> Result<Uuid, AppError> {
     Uuid::parse_str(s).map_err(|e| AppError {
@@ -42,7 +42,7 @@ pub async fn get_table_columns(
     let result = manager.execute_query(
         &id,
         &query,
-        &crate::db::adapter::QueryOptions { batch_size: 500, offset: 0, timeout_ms: None },
+        &querylens_core::db::adapter::QueryOptions { batch_size: 500, offset: 0, timeout_ms: None },
     ).await.map_err(AppError::from)?;
 
     let columns: Vec<StructureNode> = result.rows.iter().map(|row| {
@@ -62,10 +62,10 @@ pub async fn get_table_columns(
     Ok(columns)
 }
 
-fn cell_to_str(cell: &crate::db::types::CellValue) -> String {
+fn cell_to_str(cell: &querylens_core::db::types::CellValue) -> String {
     match cell {
-        crate::db::types::CellValue::Text(s) => s.clone(),
-        crate::db::types::CellValue::Null => String::new(),
+        querylens_core::db::types::CellValue::Text(s) => s.clone(),
+        querylens_core::db::types::CellValue::Null => String::new(),
         other => format!("{:?}", other),
     }
 }

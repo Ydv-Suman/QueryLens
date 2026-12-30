@@ -1,7 +1,7 @@
 // Tests for error message simplification — verifies user-friendly error extraction
 // from verbose driver error strings.
 
-use querylens_lib::error::{QueryLensError, AppError};
+use querylens_core::error::{QueryLensError, AppError};
 
 #[test]
 fn connection_refused_simplified() {

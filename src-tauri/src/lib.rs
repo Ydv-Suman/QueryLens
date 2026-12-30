@@ -1,9 +1,7 @@
 // QueryLens — fast, universal desktop database client.
 // This is the Tauri application entry point that wires all modules together.
 
-pub mod db;
-pub mod error;
-mod state;
+pub use querylens_core::{db, error, state};
 mod commands;
 
 use std::sync::Arc;

@@ -1,8 +1,8 @@
 // Tests for the database adapter factory — verifies every DatabaseType variant
 // maps to the correct adapter without requiring live database connections.
 
-use querylens_lib::db::adapters::create_adapter;
-use querylens_lib::db::types::DatabaseType;
+use querylens_core::db::adapters::create_adapter;
+use querylens_core::db::types::DatabaseType;
 
 #[test]
 fn all_database_types_produce_adapter() {

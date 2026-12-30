@@ -4,9 +4,9 @@ use tauri::State;
 use uuid::Uuid;
 use std::sync::Arc;
 
-use crate::error::AppError;
-use crate::state::app_state::AppState;
-use crate::state::models::{QueryHistoryEntry, SavedQuery};
+use querylens_core::error::AppError;
+use querylens_core::state::app_state::AppState;
+use querylens_core::state::models::{QueryHistoryEntry, SavedQuery};
 
 #[tauri::command]
 pub async fn get_query_history(

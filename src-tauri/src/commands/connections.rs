@@ -4,11 +4,11 @@ use tauri::State;
 use uuid::Uuid;
 use std::sync::Arc;
 
-use crate::db::connection::{ConnectionInfo, ConnectionManager};
-use crate::db::adapter::ConnectionConfig;
-use crate::db::types::DatabaseType;
-use crate::error::AppError;
-use crate::state::keychain;
+use querylens_core::db::connection::{ConnectionInfo, ConnectionManager};
+use querylens_core::db::adapter::ConnectionConfig;
+use querylens_core::db::types::DatabaseType;
+use querylens_core::error::AppError;
+use querylens_core::state::keychain;
 
 fn parse_uuid(s: &str) -> Result<Uuid, AppError> {
     Uuid::parse_str(s).map_err(|e| AppError {

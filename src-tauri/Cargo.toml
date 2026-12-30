@@ -1,6 +1,6 @@
 [package]
 name = "querylens"
-version = "1.0.0"
+version = "1.1.0"
 description = "Fast, universal desktop database client"
 authors = ["Suman Yadav"]
 edition = "2024"
@@ -17,6 +17,9 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+# Core database logic (shared with TUI)
+querylens-core = { path = "../querylens-core" }
+
 # Tauri
 tauri = { version = "2", features = [] }
 tauri-plugin-opener = "2"
@@ -31,38 +34,9 @@ serde_json = "1"
 # Async runtime
 tokio = { version = "1", features = ["full"] }
 
-# Database drivers
-sqlx = { version = "0.8", features = ["runtime-tokio-rustls", "postgres", "mysql", "sqlite", "chrono", "uuid", "json"] }
-mongodb = "3"
-redis = { version = "0.27", features = ["tokio-comp", "connection-manager"] }
-scylla = "0.15"
-neo4rs = "0.8"
-
-# SQL Server driver
-tiberius = { version = "0.12", default-features = false, features = ["rustls", "tds73"] }
-tokio-util = { version = "0.7", features = ["compat"] }
-
-# HTTP client — used by Elasticsearch, ClickHouse, InfluxDB, Kafka adapters
-reqwest = { version = "0.12", features = ["json", "rustls-tls"] }
-
-# Stream utils for MongoDB cursor iteration
-futures = "0.3"
-
-# IndexMap for ordered key collection
-indexmap = "2"
-
-# Local state — using sqlx sqlite to avoid native lib conflicts
-
-# Security - OS keychain
-keyring = { version = "3", features = ["apple-native"] }
-
 # Logging
 log = "0.4"
 env_logger = "0.11"
-
-# Error handling
-thiserror = "2"
-anyhow = "1"
 
 # UUID for connection profiles
 uuid = { version = "1", features = ["v4", "serde"] }
@@ -70,12 +44,3 @@ uuid = { version = "1", features = ["v4", "serde"] }
 # Time
 chrono = { version = "0.4", features = ["serde"] }
 
-# Async trait support
-async-trait = "0.1"
-
-[profile.release]
-codegen-units = 1
-lto = true
-opt-level = 3
-panic = "abort"
-strip = true

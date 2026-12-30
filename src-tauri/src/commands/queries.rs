@@ -5,12 +5,12 @@ use tauri::State;
 use uuid::Uuid;
 use std::sync::Arc;
 
-use crate::db::adapter::QueryOptions;
-use crate::db::connection::ConnectionManager;
-use crate::db::types::{QueryResult, StructureNode};
-use crate::error::AppError;
-use crate::state::app_state::AppState;
-use crate::state::models::QueryHistoryEntry;
+use querylens_core::db::adapter::QueryOptions;
+use querylens_core::db::connection::ConnectionManager;
+use querylens_core::db::types::{QueryResult, StructureNode};
+use querylens_core::error::AppError;
+use querylens_core::state::app_state::AppState;
+use querylens_core::state::models::QueryHistoryEntry;
 
 /// Max query length: 1 MB. Trust-boundary check since input comes from the frontend.
 const MAX_QUERY_BYTES: usize = 1_048_576;

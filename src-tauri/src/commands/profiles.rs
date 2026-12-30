@@ -4,11 +4,11 @@ use tauri::State;
 use uuid::Uuid;
 use std::sync::Arc;
 
-use crate::db::types::DatabaseType;
-use crate::error::AppError;
-use crate::state::app_state::AppState;
-use crate::state::keychain;
-use crate::state::models::ConnectionProfile;
+use querylens_core::db::types::DatabaseType;
+use querylens_core::error::AppError;
+use querylens_core::state::app_state::AppState;
+use querylens_core::state::keychain;
+use querylens_core::state::models::ConnectionProfile;
 
 #[tauri::command]
 pub async fn save_connection_profile(

@@ -6,10 +6,10 @@ use uuid::Uuid;
 use std::sync::Arc;
 use std::io::Write;
 
-use crate::db::adapter::QueryOptions;
-use crate::db::connection::ConnectionManager;
-use crate::db::types::CellValue;
-use crate::error::AppError;
+use querylens_core::db::adapter::QueryOptions;
+use querylens_core::db::connection::ConnectionManager;
+use querylens_core::db::types::CellValue;
+use querylens_core::error::AppError;
 
 fn parse_uuid(s: &str) -> Result<Uuid, AppError> {
     Uuid::parse_str(s).map_err(|e| AppError {
