@@ -62,3 +62,8 @@ pub fn create_adapter(db_type: &DatabaseType) -> Result<Box<dyn DatabaseAdapter>
         other => Err(QueryLensError::UnsupportedDatabase(format!("{:?}", other))),
     }
 }
+
+// Form values are decoded. Escape them once when constructing a driver URL.
+fn encode_component(value: &str) -> String {
+    percent_encoding::utf8_percent_encode(value, percent_encoding::NON_ALPHANUMERIC).to_string()
+}

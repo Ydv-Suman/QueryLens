@@ -1,8 +1,10 @@
 // Connection list screen — lists saved connections, handles new/edit/delete forms.
 
 use crossterm::event::{KeyCode, KeyEvent};
+use percent_encoding::{percent_decode_str, utf8_percent_encode, AsciiSet, NON_ALPHANUMERIC};
 use ratatui::prelude::*;
 use ratatui::widgets::{Block, Borders, Clear, List, ListItem, ListState, Paragraph};
+use url::Url;
 use uuid::Uuid;
 
 use querylens_core::db::types::DatabaseType;
@@ -41,6 +43,11 @@ pub enum Mode {
 
 /// Fields for the connection form.
 struct FormFields {
+    url_input: String,
+    url_error: bool,
+    url_applied: bool,
+    options: std::collections::HashMap<String, String>,
+    use_tls: bool,
     db_type_idx: usize,
     name: String,
     host: String,
@@ -51,14 +58,36 @@ struct FormFields {
     active_field: usize,
 }
 
-const FIELD_COUNT: usize = 7;
+const URL: usize = 0;
+const TYPE: usize = 1;
+const NAME: usize = 2;
+const HOST: usize = 3;
+const PORT: usize = 4;
+const USER: usize = 5;
+const PASSWORD: usize = 6;
+const DATABASE: usize = 7;
+const TLS: usize = 8;
 const FIELD_LABELS: &[&str] = &[
-    "Type", "Name", "Host", "Port", "User", "Password", "Database",
+    "Connection URL",
+    "Type",
+    "Name",
+    "Host",
+    "Port",
+    "User",
+    "Password",
+    "Database",
+    "Use TLS",
 ];
+const FIELD_COUNT: usize = FIELD_LABELS.len();
 
 impl FormFields {
     fn new() -> Self {
         Self {
+            url_input: String::new(),
+            url_error: false,
+            url_applied: false,
+            options: Default::default(),
+            use_tls: false,
             db_type_idx: 0,
             name: String::new(),
             host: "localhost".to_string(),
@@ -66,7 +95,7 @@ impl FormFields {
             username: String::new(),
             password: String::new(),
             database: String::new(),
-            active_field: 1,
+            active_field: URL,
         }
     }
 
@@ -76,6 +105,11 @@ impl FormFields {
             .position(|t| *t == profile.db_type)
             .unwrap_or(0);
         Self {
+            url_input: String::new(),
+            url_error: false,
+            url_applied: false,
+            options: profile.options.clone(),
+            use_tls: profile.use_tls,
             db_type_idx,
             name: profile.name.clone(),
             host: profile.host.clone().unwrap_or_default(),
@@ -83,18 +117,192 @@ impl FormFields {
             username: profile.username.clone().unwrap_or_default(),
             password: String::new(),
             database: profile.database.clone().unwrap_or_default(),
-            active_field: 1,
+            active_field: NAME,
         }
+    }
+
+    // Consume the URL once. Only the editable fields are used when saving.
+    fn apply_url(&mut self) -> Result<(), ()> {
+        let raw = self.url_input.trim();
+        let raw = raw
+            .strip_prefix("psql ")
+            .unwrap_or(raw)
+            .trim()
+            .trim_matches(['\'', '"']);
+        if raw.chars().any(char::is_control) || !raw.contains("://") {
+            return Err(());
+        }
+        let url = Url::parse(raw).map_err(|_| ())?;
+        let db_type = match url.scheme() {
+            "postgres" | "postgresql" => DatabaseType::Postgresql,
+            "mysql" => DatabaseType::Mysql,
+            "sqlite" => DatabaseType::Sqlite,
+            "mongodb" | "mongodb+srv" => DatabaseType::MongoDB,
+            "redis" | "rediss" => DatabaseType::Redis,
+            "sqlserver" | "mssql" => DatabaseType::SqlServer,
+            "clickhouse" => DatabaseType::ClickHouse,
+            "http" | "https" | "elasticsearch" => DatabaseType::Elasticsearch,
+            "cassandra" => DatabaseType::Cassandra,
+            "neo4j" | "neo4j+s" | "bolt" | "bolt+s" => DatabaseType::Neo4j,
+            "influxdb" => DatabaseType::InfluxDb,
+            "kafka" => DatabaseType::Kafka,
+            "cockroachdb" => DatabaseType::CockroachDb,
+            "timescaledb" => DatabaseType::TimescaleDb,
+            "pgvector" => DatabaseType::PgVector,
+            "opensearch" => DatabaseType::OpenSearch,
+            "scylladb" => DatabaseType::ScyllaDb,
+            _ => return Err(()),
+        };
+        let decode = |value: &str| {
+            percent_decode_str(value)
+                .decode_utf8()
+                .map(|v| v.into_owned())
+                .map_err(|_| ())
+        };
+        let sqlite = db_type == DatabaseType::Sqlite;
+        let host = url.host_str().unwrap_or_default();
+        if (!sqlite && host.is_empty()) || url.fragment().is_some() {
+            return Err(());
+        }
+        let path = if sqlite {
+            url.path()
+        } else {
+            url.path().trim_start_matches('/')
+        };
+        let database = decode(path)?;
+        if sqlite && (database.is_empty() || !host.is_empty()) {
+            return Err(());
+        }
+        let username = decode(url.username())?;
+        let password = decode(url.password().unwrap_or_default())?;
+        if [&username, &database, &password]
+            .iter()
+            .any(|s| s.chars().any(char::is_control))
+        {
+            return Err(());
+        }
+        let tls = matches!(
+            url.scheme(),
+            "https" | "rediss" | "neo4j+s" | "bolt+s" | "mongodb+srv"
+        ) || url.query_pairs().any(|(key, value)| match key.as_ref() {
+            "sslmode" | "ssl-mode" => matches!(
+                value.as_ref(),
+                "require" | "required" | "verify-ca" | "verify-full"
+            ),
+            "ssl" | "tls" => matches!(value.as_ref(), "true" | "1"),
+            _ => false,
+        });
+        if url.scheme() == "mongodb+srv" && url.port().is_some() {
+            return Err(());
+        }
+        self.options.remove("srv");
+        if db_type == DatabaseType::MongoDB {
+            self.options.remove("authSource");
+            if url.scheme() == "mongodb+srv" {
+                self.options.insert("srv".into(), "true".into());
+            }
+            if let Some((_, source)) = url.query_pairs().find(|(key, _)| key == "authSource") {
+                self.options
+                    .insert("authSource".into(), source.into_owned());
+            }
+        }
+        self.db_type_idx = DB_TYPES.iter().position(|t| *t == db_type).ok_or(())?;
+        self.host = host.to_owned();
+        self.port = url
+            .port_or_known_default()
+            .map_or_else(|| default_port(&db_type), |p| p.to_string());
+        if url.scheme() == "mongodb+srv" {
+            self.port.clear();
+        }
+        if self.name.trim().is_empty() {
+            self.name = if sqlite {
+                database.rsplit('/').next().unwrap_or_default().to_owned()
+            } else {
+                host.split('.').next().unwrap_or(host).to_owned()
+            };
+        }
+        self.username = username;
+        self.password = password;
+        self.database = database;
+        self.use_tls = tls;
+        self.url_applied = true;
+        self.url_input = String::new();
+        Ok(())
+    }
+
+    // Rebuild the preview from editable values, never from the raw secret-bearing URL.
+    fn url_preview(&self) -> String {
+        const COMPONENT: &AsciiSet = &NON_ALPHANUMERIC
+            .remove(b'-')
+            .remove(b'_')
+            .remove(b'.')
+            .remove(b'~');
+        let encode = |s: &str| utf8_percent_encode(s, COMPONENT).to_string();
+        let db = &DB_TYPES[self.db_type_idx];
+        if *db == DatabaseType::Sqlite {
+            const PATH: &AsciiSet = &COMPONENT.remove(b'/');
+            return format!("sqlite://{}", utf8_percent_encode(&self.database, PATH));
+        }
+        let scheme = match db {
+            DatabaseType::MongoDB if self.port.is_empty() && self.options.contains_key("srv") => {
+                "mongodb+srv".into()
+            }
+            DatabaseType::Redis if self.use_tls => "rediss".into(),
+            DatabaseType::Neo4j if self.use_tls => "neo4j+s".into(),
+            DatabaseType::SqlServer => "sqlserver".into(),
+            _ => db_type_label(db).to_ascii_lowercase(),
+        };
+        let mut preview = format!("{scheme}://");
+        if !self.username.is_empty() || !self.password.is_empty() {
+            preview.push_str(&encode(&self.username));
+            if !self.password.is_empty() {
+                preview.push_str(":********");
+            }
+            preview.push('@');
+        }
+        preview.push_str(&self.host);
+        if !self.port.is_empty() {
+            preview.push(':');
+            preview.push_str(&self.port);
+        }
+        if !self.database.is_empty() {
+            preview.push('/');
+            preview.push_str(&encode(&self.database));
+        }
+        let mut params = vec![];
+        if *db == DatabaseType::MongoDB {
+            if let Some(source) = self.options.get("authSource") {
+                params.push(format!("authSource={}", encode(source)));
+            }
+        }
+        if self.use_tls {
+            match db {
+                DatabaseType::Postgresql
+                | DatabaseType::CockroachDb
+                | DatabaseType::TimescaleDb
+                | DatabaseType::PgVector => params.push("sslmode=require".into()),
+                DatabaseType::Mysql => params.push("ssl-mode=required".into()),
+                DatabaseType::Redis | DatabaseType::Neo4j => {}
+                _ if scheme == "mongodb+srv" => {}
+                _ => params.push("tls=true".into()),
+            }
+        }
+        if !params.is_empty() {
+            preview.push('?');
+            preview.push_str(&params.join("&"));
+        }
+        preview
     }
 
     fn active_text_mut(&mut self) -> Option<&mut String> {
         match self.active_field {
-            1 => Some(&mut self.name),
-            2 => Some(&mut self.host),
-            3 => Some(&mut self.port),
-            4 => Some(&mut self.username),
-            5 => Some(&mut self.password),
-            6 => Some(&mut self.database),
+            URL => Some(&mut self.url_input),
+            NAME => Some(&mut self.name),
+            HOST => Some(&mut self.host),
+            PORT => Some(&mut self.port),
+            USER => Some(&mut self.username),
+            PASSWORD => Some(&mut self.password),
+            DATABASE => Some(&mut self.database),
             _ => None,
         }
     }
@@ -166,7 +374,7 @@ impl ConnectionsScreen {
             ],
             Mode::NewForm | Mode::EditForm(_) => vec![
                 ("Tab", "Next Field"),
-                ("\u{2190}\u{2192}", "Change Type"),
+                ("\u{2190}\u{2192}", "Type/TLS"),
                 (
                     "Enter",
                     if matches!(self.mode, Mode::EditForm(_)) {
@@ -178,6 +386,13 @@ impl ConnectionsScreen {
                 ("Esc", "Cancel"),
             ],
             Mode::ConfirmDelete(_) => vec![("y", "Confirm Delete"), ("n/Esc", "Cancel")],
+        };
+        let status = if self.form.url_error {
+            "Invalid connection URL. Paste a new URL or clear it with Ctrl+U."
+        } else if self.form.active_field == URL && self.is_form() && status.is_empty() {
+            "Paste a URL or type one and press Tab. Leave blank for manual entry."
+        } else {
+            status
         };
         render_shortcuts(frame, bar_area, &bindings, status);
     }
@@ -289,11 +504,11 @@ impl ConnectionsScreen {
             ..area
         };
 
+        let mut y = form_area.y;
         for (i, label) in FIELD_LABELS.iter().enumerate() {
-            if i as u16 >= form_area.height {
+            if y >= form_area.bottom() {
                 break;
             }
-            let y = form_area.y + i as u16;
             let row = Rect {
                 x: form_area.x + 2,
                 y,
@@ -311,16 +526,34 @@ impl ConnectionsScreen {
             };
 
             let value = match i {
-                0 => format!("< {} >", db_type_label(&DB_TYPES[self.form.db_type_idx])),
-                1 => self.form.name.clone(),
-                2 => self.form.host.clone(),
-                3 => self.form.port.clone(),
-                4 => self.form.username.clone(),
-                5 if self.form.password.is_empty() && matches!(self.mode, Mode::EditForm(_)) => {
+                URL if self.form.url_input.is_empty()
+                    && (self.form.url_applied || matches!(self.mode, Mode::EditForm(_))) =>
+                {
+                    self.form.url_preview()
+                }
+                URL if self.form.url_input.is_empty() => "(optional)".into(),
+                URL => "*".repeat(self.form.url_input.chars().count()),
+                TLS => if self.form.use_tls {
+                    "< Yes >"
+                } else {
+                    "< No >"
+                }
+                .into(),
+                TYPE => format!("< {} >", db_type_label(&DB_TYPES[self.form.db_type_idx])),
+                NAME => self.form.name.clone(),
+                HOST => self.form.host.clone(),
+                PORT if self.form.port.is_empty() && self.form.options.contains_key("srv") => {
+                    "(DNS SRV)".into()
+                }
+                PORT => self.form.port.clone(),
+                USER => self.form.username.clone(),
+                PASSWORD
+                    if self.form.password.is_empty() && matches!(self.mode, Mode::EditForm(_)) =>
+                {
                     "(blank keeps saved password)".into()
                 }
-                5 => "*".repeat(self.form.password.chars().count()),
-                6 => self.form.database.clone(),
+                PASSWORD => "*".repeat(self.form.password.chars().count()),
+                DATABASE => self.form.database.clone(),
                 _ => String::new(),
             };
 
@@ -330,8 +563,35 @@ impl ConnectionsScreen {
                 Style::default().fg(Color::Gray)
             };
 
+            if i == URL && row.width > 16 {
+                let width = row.width - 16;
+                let available = form_area
+                    .height
+                    .saturating_sub(FIELD_COUNT as u16 - 1)
+                    .max(1);
+                let height = (Span::raw(value.as_str())
+                    .width()
+                    .div_ceil(width as usize)
+                    .max(1)
+                    .min(available as usize)) as u16;
+                frame.render_widget(Paragraph::new(*label).style(label_style), row);
+                let value_area = Rect {
+                    x: row.x + 16,
+                    width,
+                    height,
+                    ..row
+                };
+                frame.render_widget(
+                    Paragraph::new(value)
+                        .style(val_style)
+                        .wrap(ratatui::widgets::Wrap { trim: false }),
+                    value_area,
+                );
+                y += height;
+                continue;
+            }
             let line = Line::from(vec![
-                Span::styled(format!("{:<10}", label), label_style),
+                Span::styled(format!("{:<16}", label), label_style),
                 Span::styled(value, val_style),
                 if is_active {
                     Span::styled("_", Style::default().fg(Color::Yellow))
@@ -340,6 +600,7 @@ impl ConnectionsScreen {
                 },
             ]);
             frame.render_widget(Paragraph::new(line), row);
+            y += 1;
         }
     }
 
@@ -372,7 +633,7 @@ impl ConnectionsScreen {
         if let Some(profile) = self.profiles.get(idx) {
             self.form = FormFields::from_profile(profile);
             if focus_password {
-                self.form.active_field = 5;
+                self.form.active_field = PASSWORD;
             }
             self.mode = Mode::EditForm(idx);
         }
@@ -442,11 +703,59 @@ impl ConnectionsScreen {
         }
     }
 
+    pub fn is_form(&self) -> bool {
+        matches!(self.mode, Mode::NewForm | Mode::EditForm(_))
+    }
+
+    pub fn paste(&mut self, text: &str) {
+        if !self.is_form() {
+            return;
+        }
+        if self.form.active_field == URL || (self.form.active_field == NAME && text.contains("://"))
+        {
+            self.form.active_field = URL;
+            self.form.url_input = text.trim().to_owned();
+            self.finish_url();
+        } else if let Some(field) = self.form.active_text_mut() {
+            field.extend(text.chars().filter(|c| !c.is_control()));
+        }
+    }
+
+    fn finish_url(&mut self) {
+        self.form.url_error = self.form.apply_url().is_err();
+        if !self.form.url_error {
+            self.form.active_field = NAME;
+        }
+    }
+
     fn handle_form_key(&mut self, key: KeyEvent) -> ConnectionAction {
         match key.code {
             KeyCode::Esc => {
                 self.form = FormFields::new();
                 self.mode = Mode::List;
+                ConnectionAction::None
+            }
+            KeyCode::Tab | KeyCode::BackTab | KeyCode::Enter
+                if self.form.active_field == URL && !self.form.url_input.is_empty() =>
+            {
+                self.finish_url();
+                ConnectionAction::None
+            }
+            KeyCode::Char('u')
+                if key
+                    .modifiers
+                    .contains(crossterm::event::KeyModifiers::CONTROL) =>
+            {
+                if let Some(field) = self.form.active_text_mut() {
+                    field.clear();
+                }
+                self.form.url_error = false;
+                ConnectionAction::None
+            }
+            KeyCode::Left | KeyCode::Right | KeyCode::Char(' ')
+                if self.form.active_field == TLS =>
+            {
+                self.form.use_tls = !self.form.use_tls;
                 ConnectionAction::None
             }
             KeyCode::Tab => {
@@ -461,7 +770,7 @@ impl ConnectionsScreen {
                 };
                 ConnectionAction::None
             }
-            KeyCode::Left if self.form.active_field == 0 => {
+            KeyCode::Left if self.form.active_field == TYPE => {
                 if self.form.db_type_idx == 0 {
                     self.form.db_type_idx = DB_TYPES.len() - 1;
                 } else {
@@ -471,7 +780,7 @@ impl ConnectionsScreen {
                 self.form.port = default_port(&DB_TYPES[self.form.db_type_idx]);
                 ConnectionAction::None
             }
-            KeyCode::Right if self.form.active_field == 0 => {
+            KeyCode::Right if self.form.active_field == TYPE => {
                 self.form.db_type_idx = (self.form.db_type_idx + 1) % DB_TYPES.len();
                 self.form.port = default_port(&DB_TYPES[self.form.db_type_idx]);
                 ConnectionAction::None
@@ -485,6 +794,7 @@ impl ConnectionsScreen {
             KeyCode::Backspace => {
                 if let Some(field) = self.form.active_text_mut() {
                     field.pop();
+                    self.form.url_error = false;
                 }
                 ConnectionAction::None
             }
@@ -505,6 +815,10 @@ impl ConnectionsScreen {
             Mode::EditForm(idx) => self.profiles.get(idx),
             _ => None,
         };
+        let mut options = self.form.options.clone();
+        if db_type != DatabaseType::MongoDB || !self.form.port.is_empty() {
+            options.remove("srv");
+        }
         let profile = ConnectionProfile {
             id: existing.map_or_else(Uuid::new_v4, |p| p.id),
             name: self.form.name.trim().to_string(),
@@ -513,10 +827,10 @@ impl ConnectionsScreen {
             port: self.form.port.parse().ok(),
             username: Some(self.form.username.clone()).filter(|s| !s.is_empty()),
             database: Some(self.form.database.clone()).filter(|s| !s.is_empty()),
-            use_tls: existing.is_some_and(|p| p.use_tls),
+            use_tls: self.form.use_tls,
             read_only: existing.is_some_and(|p| p.read_only),
             timeout_ms: existing.map_or(10_000, |p| p.timeout_ms),
-            options: existing.map(|p| p.options.clone()).unwrap_or_default(),
+            options,
             created_at: existing.map_or_else(|| now.clone(), |p| p.created_at.clone()),
             updated_at: now,
         };
@@ -575,5 +889,105 @@ fn default_port(dt: &DatabaseType) -> String {
         DatabaseType::Neo4j => "7687".into(),
         DatabaseType::InfluxDb => "8086".into(),
         DatabaseType::Kafka => "9092".into(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crossterm::event::KeyModifiers;
+
+    fn key(code: KeyCode) -> KeyEvent {
+        KeyEvent::new(code, KeyModifiers::NONE)
+    }
+
+    fn new_form() -> ConnectionsScreen {
+        let mut screen = ConnectionsScreen::new(vec![]);
+        screen.handle_key(key(KeyCode::Char('n')));
+        screen
+    }
+
+    #[test]
+    fn paste_fills_fields_and_manual_overrides_are_saved() {
+        let mut screen = new_form();
+        screen.paste("psql 'postgresql://dev%40team:p%40ss%23word@notes.example.org:6432/my%20db?sslmode=require'\n");
+        assert_eq!(screen.form.name, "notes");
+        assert_eq!(screen.form.host, "notes.example.org");
+        assert_eq!(screen.form.port, "6432");
+        assert_eq!(screen.form.username, "dev@team");
+        assert_eq!(screen.form.database, "my db");
+        assert!(screen.form.use_tls);
+        assert!(screen.form.url_input.is_empty());
+        let mut terminal = Terminal::new(ratatui::backend::TestBackend::new(90, 25)).unwrap();
+        terminal.draw(|frame| screen.render(frame, "")).unwrap();
+        let text: String = terminal
+            .backend()
+            .buffer()
+            .content()
+            .iter()
+            .map(|cell| cell.symbol())
+            .collect();
+        assert!(text.contains("Connection URL"));
+        assert!(text.contains("postgresql://dev%40team:********@notes.example.org:6432"));
+        assert!(text
+            .split(|c: char| c.is_whitespace() || c == '│')
+            .collect::<String>()
+            .contains("my%20db?sslmode=require"));
+        assert!(!text.contains("(applied)"));
+        assert!(!text.contains("p@ss") && !text.contains("p%40ss"));
+        screen.handle_key(key(KeyCode::Char('2')));
+        screen.handle_key(key(KeyCode::Tab));
+        screen.handle_key(KeyEvent::new(KeyCode::Char('u'), KeyModifiers::CONTROL));
+        screen.paste("replacement.example.org");
+        assert!(screen
+            .form
+            .url_preview()
+            .contains("@replacement.example.org:6432"));
+        let ConnectionAction::Save(profile, password) = screen.handle_key(key(KeyCode::Enter))
+        else {
+            panic!()
+        };
+        assert_eq!(profile.name, "notes2");
+        assert_eq!(profile.host.as_deref(), Some("replacement.example.org"));
+        assert_eq!(password.as_deref(), Some("p@ss#word"));
+        assert!(profile.use_tls);
+    }
+
+    #[test]
+    fn typed_url_applies_on_tab_and_tls_can_be_changed() {
+        let mut screen = new_form();
+        for c in "rediss://:secret@cache.example/2".chars() {
+            screen.handle_key(key(KeyCode::Char(c)));
+        }
+        screen.handle_key(key(KeyCode::Tab));
+        assert_eq!(DB_TYPES[screen.form.db_type_idx], DatabaseType::Redis);
+        assert_eq!(screen.form.port, "6379");
+        assert!(screen.form.use_tls);
+        screen.form.active_field = TLS;
+        screen.handle_key(key(KeyCode::Left));
+        assert!(!screen.form.use_tls);
+    }
+
+    #[test]
+    fn bad_url_does_not_overwrite_or_submit_a_profile() {
+        let mut screen = new_form();
+        screen.paste("mysql://user:secret@db.example/notes");
+        screen.paste("mysql://bad:port");
+        assert!(screen.form.url_error);
+        assert_eq!(screen.form.host, "db.example");
+        assert!(matches!(
+            screen.handle_key(key(KeyCode::Enter)),
+            ConnectionAction::None
+        ));
+        screen.paste("mongodb+srv://cluster.example/data?authSource=admin");
+        assert!(!screen.form.url_error);
+        let ConnectionAction::Save(profile, password) = screen.handle_key(key(KeyCode::Enter))
+        else {
+            panic!()
+        };
+        assert_eq!(profile.db_type, DatabaseType::MongoDB);
+        assert_eq!(profile.options["srv"], "true");
+        assert_eq!(profile.options["authSource"], "admin");
+        assert!(profile.port.is_none() && password.is_none());
     }
 }

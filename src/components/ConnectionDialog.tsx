@@ -170,7 +170,7 @@ export function ConnectionDialog(props: Props) {
         <Show when={!editing}>
           <div class="form-row">
             <label class="form-full">
-              Paste Connection String
+              Connection URL
               <input
                 type="text"
                 value={connString()}

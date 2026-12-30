@@ -27,25 +27,23 @@ impl MongoDbAdapter {
 
     fn build_connection_string(config: &ConnectionConfig) -> String {
         let host = config.host.as_deref().unwrap_or("localhost");
-        let port = config.port.unwrap_or(27017);
+        let (scheme, address) = if config.options.get("srv").is_some_and(|v| v == "true") {
+            ("mongodb+srv", host.to_owned())
+        } else {
+            ("mongodb", format!("{host}:{}", config.port.unwrap_or(27017)))
+        };
         let user = config.username.as_deref().unwrap_or("");
-        let db = config.database.as_deref().unwrap_or("admin");
-
+        let db = super::encode_component(config.database.as_deref().unwrap_or("admin"));
         if user.is_empty() {
-            format!("mongodb://{}:{}/{}", host, port, db)
+            format!("{scheme}://{address}/{db}")
         } else {
             let pw = config.password.as_deref().unwrap_or("");
-            let auth_source = config.options.get("authSource")
-                .map(|s| s.as_str())
-                .unwrap_or("admin");
+            let auth_source = config.options.get("authSource").map(String::as_str).unwrap_or("admin");
             format!(
-                "mongodb://{}:{}@{}:{}/{}?authSource={}",
-                urlencoding(user),
-                urlencoding(pw),
-                host,
-                port,
-                db,
-                auth_source
+                "{scheme}://{}:{}@{address}/{db}?authSource={}",
+                super::encode_component(user),
+                super::encode_component(pw),
+                super::encode_component(auth_source)
             )
         }
     }
@@ -66,17 +64,6 @@ impl MongoDbAdapter {
             .clone()
             .ok_or_else(|| QueryLensError::ConnectionFailed("Not connected".into()))
     }
-}
-
-/// Minimal URL encoding for connection string components.
-fn urlencoding(s: &str) -> String {
-    s.replace('%', "%25")
-        .replace(' ', "%20")
-        .replace('#', "%23")
-        .replace('?', "%3F")
-        .replace('@', "%40")
-        .replace(':', "%3A")
-        .replace('/', "%2F")
 }
 
 /// Convert a BSON value to our CellValue type.

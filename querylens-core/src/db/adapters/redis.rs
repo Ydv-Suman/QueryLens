@@ -27,15 +27,16 @@ impl RedisAdapter {
         let host = config.host.as_deref().unwrap_or("localhost");
         let port = config.port.unwrap_or(6379);
 
+        let scheme = if config.use_tls { "rediss" } else { "redis" };
         let auth = match (&config.username, &config.password) {
-            (Some(user), Some(pass)) => format!("{}:{}@", user, pass),
-            (None, Some(pass)) => format!(":{}@", pass),
+            (Some(user), Some(pass)) => format!("{}:{}@", super::encode_component(user), super::encode_component(pass)),
+            (None, Some(pass)) => format!(":{}@", super::encode_component(pass)),
             _ => String::new(),
         };
 
         let db = config.database.as_deref().unwrap_or("0");
 
-        format!("redis://{}{}:{}/{}", auth, host, port, db)
+        format!("{scheme}://{auth}{host}:{port}/{db}")
     }
 }
 

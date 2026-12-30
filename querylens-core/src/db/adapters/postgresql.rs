@@ -28,13 +28,15 @@ impl PostgresAdapter {
         let user = config.username.as_deref().unwrap_or("postgres");
         let db = config.database.as_deref().unwrap_or("postgres");
 
+        let user = super::encode_component(user);
+        let db = super::encode_component(db);
         let mut url = format!("postgres://{}@{}:{}/{}", user, host, port, db);
 
         if let Some(ref pw) = config.password {
             url = format!(
                 "postgres://{}:{}@{}:{}/{}",
                 user,
-                urlencoding(pw),
+                super::encode_component(pw),
                 host,
                 port,
                 db
@@ -46,17 +48,6 @@ impl PostgresAdapter {
 
         url
     }
-}
-
-/// Minimal URL encoding for password special characters.
-fn urlencoding(s: &str) -> String {
-    s.replace('%', "%25")
-        .replace(' ', "%20")
-        .replace('#', "%23")
-        .replace('?', "%3F")
-        .replace('@', "%40")
-        .replace(':', "%3A")
-        .replace('/', "%2F")
 }
 
 /// Convert a sqlx PgRow column value to our CellValue type.

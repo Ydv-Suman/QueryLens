@@ -28,9 +28,12 @@ impl MysqlAdapter {
         let user = config.username.as_deref().unwrap_or("root");
         let db = config.database.as_deref().unwrap_or("mysql");
 
+        let tls = if config.use_tls { "?ssl-mode=required" } else { "" };
+        let user = super::encode_component(user);
+        let db = super::encode_component(db);
         match &config.password {
-            Some(pw) => format!("mysql://{}:{}@{}:{}/{}", user, pw, host, port, db),
-            None => format!("mysql://{}@{}:{}/{}", user, host, port, db),
+            Some(pw) => format!("mysql://{user}:{}@{host}:{port}/{db}{tls}", super::encode_component(pw)),
+            None => format!("mysql://{user}@{host}:{port}/{db}{tls}"),
         }
     }
 }

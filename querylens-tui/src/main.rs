@@ -4,21 +4,28 @@ mod app;
 mod screens;
 mod widgets;
 
-use std::io;
+use app::App;
 use crossterm::{
-    event::{self, Event, KeyEventKind, PushKeyboardEnhancementFlags, PopKeyboardEnhancementFlags, KeyboardEnhancementFlags},
-    terminal::{disable_raw_mode, enable_raw_mode, EnterAlternateScreen, LeaveAlternateScreen},
+    event::{
+        self, DisableBracketedPaste, EnableBracketedPaste, Event, KeyEventKind,
+        KeyboardEnhancementFlags, PopKeyboardEnhancementFlags, PushKeyboardEnhancementFlags,
+    },
     execute,
+    terminal::{disable_raw_mode, enable_raw_mode, EnterAlternateScreen, LeaveAlternateScreen},
 };
 use ratatui::prelude::*;
-use app::App;
+use std::io;
 
 /// Terminal cleanup guard — restores terminal state even on panic.
 struct CleanupGuard;
 
 impl Drop for CleanupGuard {
     fn drop(&mut self) {
-        let _ = execute!(io::stdout(), PopKeyboardEnhancementFlags);
+        let _ = execute!(
+            io::stdout(),
+            DisableBracketedPaste,
+            PopKeyboardEnhancementFlags
+        );
         let _ = disable_raw_mode();
         let _ = execute!(io::stdout(), LeaveAlternateScreen);
     }
@@ -59,16 +66,31 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .join("com.sumanyadav.querylens");
     let mut app = App::new(data_dir).await;
 
+    let mut bracketed = false;
     loop {
+        // Capture a pasted URL as one value, including any trailing newline.
+        let in_form = app.screen == app::Screen::Connections && app.connections.is_form();
+        if in_form != bracketed {
+            if in_form {
+                let _ = execute!(io::stdout(), EnableBracketedPaste);
+            } else {
+                let _ = execute!(io::stdout(), DisableBracketedPaste);
+            }
+            bracketed = in_form;
+        }
         terminal.draw(|frame| app.render(frame))?;
 
-        if let Event::Key(key) = event::read()? {
-            if key.kind != KeyEventKind::Press {
-                continue;
+        match event::read()? {
+            Event::Paste(text) if in_form => {
+                app.status_msg.clear();
+                app.connections.paste(&text);
             }
-            if app.handle_key(key).await {
-                break;
+            Event::Key(key) if key.kind == KeyEventKind::Press => {
+                if app.handle_key(key).await {
+                    break;
+                }
             }
+            _ => {}
         }
     }
 

@@ -49,7 +49,8 @@ impl DatabaseAdapter for Neo4jAdapter {
     async fn connect(&mut self, config: &ConnectionConfig) -> Result<()> {
         let host = config.host.as_deref().unwrap_or("localhost");
         let port = config.port.unwrap_or(7687);
-        let uri = format!("bolt://{}:{}", host, port);
+        let scheme = if config.use_tls { "bolt+s" } else { "bolt" };
+        let uri = format!("{scheme}://{host}:{port}");
         let user = config.username.as_deref().unwrap_or("neo4j");
         let pass = config.password.as_deref().unwrap_or("");
 
