@@ -1,6 +1,6 @@
 [package]
 name = "querylens"
-version = "0.1.0"
+version = "1.0.0"
 description = "Fast, universal desktop database client"
 authors = ["Suman Yadav"]
 edition = "2024"
