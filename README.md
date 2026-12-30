@@ -57,19 +57,33 @@
 
 ## Download
 
-Grab the latest release for your platform:
+### Desktop
 
-| Platform | Download |
-|----------|----------|
-| **macOS (Apple Silicon)** | [QueryLens_1.0.0_aarch64.dmg](https://github.com/Ydv-Suman/QueryLens/releases/latest/download/QueryLens_1.0.0_aarch64.dmg) |
-| **macOS (Intel)** | [QueryLens_1.0.0_x64.dmg](https://github.com/Ydv-Suman/QueryLens/releases/latest/download/QueryLens_1.0.0_x64.dmg) |
-| **Windows (installer)** | [QueryLens_1.0.0_x64-setup.exe](https://github.com/Ydv-Suman/QueryLens/releases/latest/download/QueryLens_1.0.0_x64-setup.exe) |
-| **Windows (MSI)** | [QueryLens_1.0.0_x64_en-US.msi](https://github.com/Ydv-Suman/QueryLens/releases/latest/download/QueryLens_1.0.0_x64_en-US.msi) |
-| **Linux (Debian/Ubuntu)** | [QueryLens_1.0.0_amd64.deb](https://github.com/Ydv-Suman/QueryLens/releases/latest/download/QueryLens_1.0.0_amd64.deb) |
-| **Linux (AppImage)** | [QueryLens_1.0.0_amd64.AppImage](https://github.com/Ydv-Suman/QueryLens/releases/latest/download/QueryLens_1.0.0_amd64.AppImage) |
-| **Linux (RPM)** | [QueryLens-1.0.0-1.x86_64.rpm](https://github.com/Ydv-Suman/QueryLens/releases/latest/download/QueryLens-1.0.0-1.x86_64.rpm) |
+Choose your macOS, Windows or Linux installer from the [latest release](https://github.com/Ydv-Suman/QueryLens/releases/latest).
 
-Or browse all releases: [Releases](https://github.com/Ydv-Suman/QueryLens/releases)
+### Terminal
+
+Start the terminal client with `querylens` after installation. To install from the v1.1.0 source with Rust and Cargo, run
+
+```sh
+cargo install --locked --git https://github.com/Ydv-Suman/QueryLens.git --tag v1.1.0 querylens-tui
+querylens
+```
+
+For releases published to the QueryLens package repository, use Homebrew on macOS or Linux
+
+```sh
+brew install Ydv-Suman/tap/querylens
+```
+
+On Windows x64, add the Scoop bucket once and install the terminal client
+
+```powershell
+scoop bucket add querylens https://github.com/Ydv-Suman/homebrew-tap
+scoop install querylens/querylens
+```
+
+The [release workflow](.github/RELEASING.md) also produces standalone archives and SHA-256 checksums.
 
 ## Build from Source
 

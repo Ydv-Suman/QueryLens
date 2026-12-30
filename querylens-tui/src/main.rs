@@ -26,6 +26,19 @@ impl Drop for CleanupGuard {
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    if let Some(arg) = std::env::args_os().nth(1) {
+        if arg == "--version" || arg == "-V" {
+            println!("querylens {}", env!("CARGO_PKG_VERSION"));
+            return Ok(());
+        }
+        if arg == "--help" || arg == "-h" {
+            println!("Usage: querylens [--version | --help]\nRun without arguments to open the database client.");
+            return Ok(());
+        }
+        eprintln!("Unknown argument. Run querylens --help for usage.");
+        std::process::exit(2);
+    }
+
     enable_raw_mode()?;
     execute!(io::stdout(), EnterAlternateScreen)?;
     // Try to enable enhanced keyboard protocol for Ctrl+Enter support.

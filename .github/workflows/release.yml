@@ -14,6 +14,7 @@ permissions:
 
 jobs:
   build:
+    if: startsWith(github.ref, 'refs/tags/v')
     strategy:
       fail-fast: false
       matrix:
@@ -59,18 +60,17 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
         with:
           tagName: ${{ github.ref_name }}
-          releaseName: "QueryLens ${{ github.ref_name }}"
+          releaseName: "${{ github.ref_name }}"
           releaseBody: |
-            ### Downloads
+            ## What's New
 
-            See assets below for your platform.
-
-            | Platform | File |
-            |----------|------|
-            | **macOS (Apple Silicon)** | `.dmg` (aarch64) |
-            | **macOS (Intel)** | `.dmg` (x86_64) |
-            | **Windows** | `.msi` / `.exe` |
-            | **Linux** | `.deb` / `.AppImage` |
+            This release includes the desktop and terminal clients.
           releaseDraft: true
           prerelease: false
           args: --target ${{ matrix.target }}
+
+  terminal:
+    needs: build
+    uses: ./.github/workflows/terminal.yml
+    with:
+      tag: ${{ github.ref_name }}
