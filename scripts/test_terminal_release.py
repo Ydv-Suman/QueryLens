@@ -21,12 +21,21 @@ class TerminalRelease(unittest.TestCase):
         self.assertEqual(body, tr.notes(self.tag, body, self.assets))
         self.assertTrue(body.startswith("| Platform"))
         self.assertEqual(body.count("1.23 MB"), 5)
-        self.assertTrue(body.endswith("Cargo\n\n## What's New\n\nChanges"))
+        self.assertTrue(body.endswith("## What's New\n\nChanges"))
+        self.assertEqual(body.count("## Terminal"), 1)
+        self.assertIn("--tag v1.1.0 querylens-tui", body)
+        self.assertIn("| Terminal command |", body)
+        self.assertIn("*(pending)*", body)
+        ready = tr.notes(self.tag, body, self.assets, packages_ready=True)
+        self.assertNotIn("*(pending)*", ready)
+        self.assertIn("brew install Ydv-Suman/tap/querylens", ready)
+        self.assertIn("scoop install querylens/querylens", ready)
 
     def test_new_release_and_manifests(self):
         self.assets["QueryLens_1.1.0_x64.dmg"] = {"size": 12300000}
         body = tr.notes(self.tag, "## What's New\n\nNew features", self.assets)
         self.assertIn("12.30 MB", body)
+        self.assertIn("[QueryLens_1.1.0_x64.dmg](", body)
         self.assertEqual(body, tr.notes(self.tag, body, self.assets))
         with TemporaryDirectory() as tmp:
             root = Path(tmp)

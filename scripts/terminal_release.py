@@ -43,46 +43,54 @@ def downloads(tag, assets):
     return files
 
 
-def notes(tag, body, assets):
-    header = "| Platform | Download | Size |\n| --- | --- | ---: |"
+def notes(tag, body, assets, packages_ready=False):
     base = f"{HOME}/releases/download/{tag}/"
-    desktop = []
-    for name, asset in sorted(assets.items()):
-        if not name.startswith("QueryLens"):
-            continue
-        if name.endswith((".dmg", ".app.tar.gz")):
-            platform = "macOS · " + ("Apple Silicon" if "aarch64" in name else "Intel")
-            label = "DMG" if name.endswith(".dmg") else "App archive (.tar.gz)"
-        elif name.endswith((".exe", ".msi")):
-            platform, label = "Windows · x64", name.split(".")[-1].upper() + " installer"
-        elif name.endswith((".deb", ".rpm", ".AppImage")):
-            platform, label = "Linux · x64", name.split(".")[-1]
+    rows = [
+        "| Platform | Download | Size | Terminal command |",
+        "| --- | --- | ---: | --- |",
+    ]
+    brew = "`brew install Ydv-Suman/tap/querylens`"
+    scoop = ("`scoop bucket add querylens https://github.com/Ydv-Suman/homebrew-tap`"
+             "<br>`scoop install querylens/querylens`")
+    clients = {archive(tag, target): label for target, label in TARGETS.items()}
+    order = (".dmg", ".exe", ".msi", ".deb", ".rpm", ".AppImage", ".app.tar.gz")
+    desktop = {
+        ".exe": "Windows (x64)", ".msi": "Windows (x64)",
+        ".deb": "Linux (Debian/Ubuntu x64)", ".rpm": "Linux (Fedora/RHEL x64)",
+        ".AppImage": "Linux (x64)",
+    }
+    downloads = []
+    for name, asset in assets.items():
+        if name in clients:
+            platform = clients[name] + " · CLI"
+            rank = len(order) + list(clients).index(name)
+        elif name.startswith("QueryLens") and name.endswith(order):
+            suffix = next(ext for ext in order if name.endswith(ext))
+            rank = order.index(suffix)
+            mac = "macOS (Apple Silicon)" if "aarch64" in name else "macOS (Intel)"
+            platform = desktop.get(suffix, mac)
         else:
             continue
-        desktop.append(f"| {platform} | [{label}]({base}{name}) | {asset['size']/1e6:.2f} MB |")
+        downloads.append((rank, platform, name, asset["size"]))
+    for _, platform, name, size in sorted(downloads):
+        command = scoop if platform.startswith("Windows") else brew
+        if not packages_ready:
+            command += " *(pending)*"
+        rows.append(f"| {platform} | [{name}]({base}{name}) | {size/1e6:.2f} MB | {command} |")
 
-    # Preserve the hand-written desktop table and all release notes on backfill.
-    body = body.replace("\r\n", "\n")
-    body = re.sub(r"<!-- terminal:start -->.*?<!-- terminal:end -->\s*", "", body, flags=re.S)
-    before, heading, after = body.partition("## Terminal\n")
-    if not heading:
-        before, heading, after = body.partition("## What's New")
-    if not heading:
-        before, after = "", body
-    if not before.strip() and desktop:
-        before = header + "\n" + "\n".join(desktop)
-    rows = []
-    for target, platform in TARGETS.items():
-        name = archive(tag, target)
-        label = "ZIP" if name.endswith(".zip") else "TAR.GZ"
-        rows.append(f"| {platform} | [{label}]({base}{name}) | {assets[name]['size']/1e6:.2f} MB |")
-    terminal = "\n".join([
-        "<!-- terminal:start -->", "## Terminal downloads", "", header, *rows, "",
-        f"[SHA-256 checksums]({base}{CHECKSUMS})", "",
-        "Extract the archive and run `./querylens` on macOS or Linux, or `.\\querylens.exe` on Windows.",
-        "<!-- terminal:end -->",
-    ])
-    return "\n\n".join(filter(None, [before.strip(), terminal, (heading + after).strip()]))
+    terminal = f"""## Terminal
+
+Install the terminal client from source on macOS, Linux or Windows with Rust and Cargo.
+
+```sh
+cargo install --locked --git {HOME}.git --tag {tag} querylens-tui
+querylens
+```"""
+    heading = "## What's New"
+    _, found, changes = body.replace("\r\n", "\n").partition(heading)
+    if not found:
+        changes = body
+    return "\n\n".join(["\n".join(rows), terminal, heading, changes.strip()]).strip()
 
 
 def upload(tag, directory):
@@ -101,7 +109,9 @@ def upload(tag, directory):
         gh("upload", tag, str(sums))
     elif assets[CHECKSUMS]["digest"] != "sha256:" + hashlib.sha256(sums.read_bytes()).hexdigest():
         raise ValueError("Existing release checksum file differs")
-    gh("edit", tag, "--notes", notes(tag, current["body"], assets))
+    body = current["body"]
+    ready = "brew install Ydv-Suman/tap/querylens" in body and "*(pending)*" not in body
+    gh("edit", tag, "--title", tag, "--notes", notes(tag, body, assets, ready))
 
 
 def manifests(tag, files, root):
@@ -148,6 +158,7 @@ if __name__ == "__main__":
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--upload", type=Path)
     mode.add_argument("--tap", type=Path)
+    mode.add_argument("--packages-published", action="store_true")
     args = parser.parse_args()
     if not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", args.tag):
         parser.error("Expected vMAJOR.MINOR.PATCH")
@@ -157,4 +168,9 @@ if __name__ == "__main__":
         data = release(args.tag)
         if data["isDraft"] or data["isPrerelease"]:
             parser.error("Only published stable releases can update the tap")
-        manifests(args.tag, downloads(args.tag, {a["name"]: a for a in data["assets"]}), args.tap)
+        assets = {a["name"]: a for a in data["assets"]}
+        files = downloads(args.tag, assets)
+        if args.packages_published:
+            gh("edit", args.tag, "--notes", notes(args.tag, data["body"], assets, True))
+        else:
+            manifests(args.tag, files, args.tap)
