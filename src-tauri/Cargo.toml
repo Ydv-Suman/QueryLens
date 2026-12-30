@@ -38,6 +38,10 @@ redis = { version = "0.27", features = ["tokio-comp", "connection-manager"] }
 scylla = "0.15"
 neo4rs = "0.8"
 
+# SQL Server driver
+tiberius = { version = "0.12", default-features = false, features = ["rustls", "tds73"] }
+tokio-util = { version = "0.7", features = ["compat"] }
+
 # HTTP client — used by Elasticsearch, ClickHouse, InfluxDB, Kafka adapters
 reqwest = { version = "0.12", features = ["json", "rustls-tls"] }
 

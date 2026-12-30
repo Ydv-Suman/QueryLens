@@ -5,7 +5,8 @@ import { createSignal, For, Show } from "solid-js";
 import { QueryEditor } from "./QueryEditor";
 import type { EditorHandle } from "./QueryEditor";
 import { ResultTable } from "./ResultTable";
-import type { QueryResult } from "../types";
+import * as api from "../api";
+import type { DatabaseType, QueryResult } from "../types";
 
 interface Tab {
   id: number;
@@ -18,6 +19,7 @@ interface Tab {
 
 interface Props {
   connectionId: string | null;
+  dbType: DatabaseType | null;
   pendingQuery: string | null;
   onQueryConsumed: () => void;
   onExit?: () => void;
@@ -56,6 +58,10 @@ export function QueryTabs(props: Props) {
 
   function closeTab(id: number) {
     if (tabs().length <= 1) return;
+    // Best-effort disconnect if the tab had an active connection
+    if (props.connectionId) {
+      api.disconnectDatabase(props.connectionId).catch(() => {});
+    }
     const remaining = tabs().filter((t) => t.id !== id);
     setTabs(remaining);
     if (activeTabId() === id) {
@@ -85,6 +91,12 @@ export function QueryTabs(props: Props) {
 
   function executeQuery() {
     editorHandle?.runQuery();
+  }
+
+  function cancelQuery() {
+    if (props.connectionId) {
+      api.cancelQuery(props.connectionId).catch(() => {});
+    }
   }
 
   // Vertical resize between editor and results
@@ -143,8 +155,10 @@ export function QueryTabs(props: Props) {
         <div class="editor-pane" style={{ height: `${editorHeight()}px` }}>
           <QueryEditor
             connectionId={props.connectionId}
+            dbType={props.dbType}
             onResult={handleResult}
             onError={handleError}
+            onExecutingChange={setExecuting}
             pendingQuery={props.pendingQuery}
             onQueryConsumed={props.onQueryConsumed}
             onHandle={handleEditorHandle}
@@ -157,6 +171,14 @@ export function QueryTabs(props: Props) {
             >
               ▶ Execute Query
             </button>
+            <Show when={executing()}>
+              <button
+                class="btn-cancel"
+                onClick={cancelQuery}
+              >
+                ■ Cancel
+              </button>
+            </Show>
             <button
               class="btn-save-query"
               onClick={() => editorHandle?.runSave?.()}

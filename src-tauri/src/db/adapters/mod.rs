@@ -12,6 +12,7 @@ pub mod neo4j;
 pub mod clickhouse;
 pub mod influxdb;
 pub mod kafka;
+pub mod sqlserver;
 
 use crate::db::adapter::DatabaseAdapter;
 use crate::db::types::DatabaseType;
@@ -41,7 +42,7 @@ pub fn create_adapter(db_type: &DatabaseType) -> Result<Box<dyn DatabaseAdapter>
         DatabaseType::Cassandra | DatabaseType::ScyllaDb => {
             Ok(Box::new(cassandra::CassandraAdapter::new()))
         }
-        DatabaseType::Neo4j | DatabaseType::Neptune => {
+        DatabaseType::Neo4j => {
             Ok(Box::new(neo4j::Neo4jAdapter::new()))
         }
         DatabaseType::ClickHouse => {
@@ -53,6 +54,11 @@ pub fn create_adapter(db_type: &DatabaseType) -> Result<Box<dyn DatabaseAdapter>
         DatabaseType::Kafka => {
             Ok(Box::new(kafka::KafkaAdapter::new()))
         }
+        DatabaseType::SqlServer => {
+            Ok(Box::new(sqlserver::SqlServerAdapter::new()))
+        }
+        // All current variants covered above. This arm catches future additions.
+        #[allow(unreachable_patterns)]
         other => Err(QueryLensError::UnsupportedDatabase(format!("{:?}", other))),
     }
 }

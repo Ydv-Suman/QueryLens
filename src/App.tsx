@@ -150,6 +150,7 @@ export default function App() {
           <main id="main-panel">
             <QueryTabs
               connectionId={activeConnectionId()}
+              dbType={(connections() || []).find((c) => c.id === activeConnectionId())?.db_type ?? null}
               pendingQuery={pendingQuery()}
               onQueryConsumed={() => setPendingQuery(null)}
               onExit={goHome}

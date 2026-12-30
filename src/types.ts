@@ -9,31 +9,16 @@ export type DatabaseType =
   | "cockroachdb"
   | "clickhouse"
   | "mongodb"
-  | "couchdb"
-  | "firestore"
   | "redis"
-  | "dynamodb"
-  | "etcd"
   | "elasticsearch"
   | "opensearch"
-  | "solr"
   | "cassandra"
   | "scylladb"
-  | "hbase"
   | "neo4j"
-  | "arangodb"
-  | "neptune"
-  | "qdrant"
-  | "milvus"
-  | "weaviate"
-  | "pinecone"
-  | "chroma"
   | "pgvector"
   | "influxdb"
   | "timescaledb"
-  | "prometheus"
-  | "kafka"
-  | "rabbitmq";
+  | "kafka";
 
 export interface ConnectionProfile {
   id: string;
@@ -171,10 +156,6 @@ export const DB_TYPE_INFO: Record<string, DbTypeEntry> = {
   neo4j: {
     label: "Neo4j", category: "Graph", defaultPort: 7687, defaultUser: "neo4j",
     fields: { databaseLabel: "Database", databasePlaceholder: "neo4j" },
-  },
-  qdrant: {
-    label: "Qdrant", category: "Vector", defaultPort: 6334,
-    fields: { username: false, database: false, passwordLabel: "API Key", passwordPlaceholder: "(optional)" },
   },
   influxdb: {
     label: "InfluxDB", category: "Time-Series", defaultPort: 8086,

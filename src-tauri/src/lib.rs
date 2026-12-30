@@ -1,8 +1,8 @@
 // QueryLens — fast, universal desktop database client.
 // This is the Tauri application entry point that wires all modules together.
 
-mod db;
-mod error;
+pub mod db;
+pub mod error;
 mod state;
 mod commands;
 

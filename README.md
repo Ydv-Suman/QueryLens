@@ -26,7 +26,7 @@
 
 ## Features
 
-- **30+ databases** — SQL, NoSQL, Graph, Vector, Time-Series, Message Queues
+- **17 databases** — SQL, NoSQL, Graph, Time-Series, Search, Message Queues
 - **Lightweight** — sub-second startup, ~80MB memory, native performance
 - **Secure by default** — OS keychain for credentials, TLS support, no telemetry
 - **100% local** — no cloud, no accounts, no data leaves your machine
@@ -42,15 +42,16 @@
 
 | Category | Databases |
 |----------|-----------|
-| **SQL** | PostgreSQL, MySQL, SQLite, SQL Server, CockroachDB, ClickHouse |
-| **NoSQL** | MongoDB, CouchDB, Firestore |
-| **Key-Value** | Redis, DynamoDB, etcd |
-| **Search** | Elasticsearch, OpenSearch, Solr |
-| **Wide-Column** | Cassandra, ScyllaDB, HBase |
-| **Graph** | Neo4j, ArangoDB, Neptune |
-| **Vector** | Qdrant, Milvus, Weaviate, Pinecone, Chroma, pgvector |
-| **Time-Series** | InfluxDB, TimescaleDB, Prometheus |
-| **Message Queue** | Kafka, RabbitMQ |
+| **SQL** | PostgreSQL, MySQL, SQLite, SQL Server*, CockroachDB, ClickHouse |
+| **NoSQL** | MongoDB |
+| **Key-Value** | Redis |
+| **Search** | Elasticsearch, OpenSearch |
+| **Wide-Column** | Cassandra, ScyllaDB |
+| **Graph** | Neo4j |
+| **Time-Series** | InfluxDB, TimescaleDB, pgvector† |
+| **Message Queue** | Kafka |
+
+*\* SQL Server coming soon. † pgvector uses the PostgreSQL adapter.*
 
 > Works with managed services too — Neon, PlanetScale, MongoDB Atlas, Amazon RDS, etc.
 
